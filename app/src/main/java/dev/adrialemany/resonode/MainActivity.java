@@ -125,6 +125,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private boolean isSharedPreview = false;
     private String sharedOwner = "";
     private String sharedToken = "";
+    private String sharedRootPath = null;
 
     private MusicService musicService;
     private boolean isBound = false;
@@ -507,6 +508,11 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     }
 
     private void fetchMusicContent(final String baseUrl, final String folderPath) {
+        if (isSharedPreview && sharedRootPath == null && folderPath.equals(currentPath)) {
+            if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+            return;
+        }
+        if (isSharedPreview && !isInsideSharedRoot(folderPath)) exitSharedPreview();
         if (isLocalMode || isConfirmedOffline || !NetworkReceiver.isConnected(this)) {
             loadOfflineContent(folderPath);
             return;
@@ -534,6 +540,30 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                     Response response = client.newCall(request).execute();
 
                     if (response.code() == 403) throw new Exception("Clave Incorrecta");
+                    if (response.code() == 404) {
+                        response.close();
+                        mainHandler.post(() -> {
+                            if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                            isRetryingConnection = false;
+                            if (!currentFolderRequest.isEmpty()) fetchMusicContent(Config.SERVER_URL, "");
+                        });
+                        return;
+                    }
+                    if (response.code() == 410) {
+                        response.close();
+                        mainHandler.post(() -> {
+                            if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+                            if (isSharedPreview) {
+                                exitSharedPreview();
+                                Toast.makeText(MainActivity.this, getString(R.string.toast_invalid_expired_link), Toast.LENGTH_SHORT).show();
+                                fetchMusicContent(Config.SERVER_URL, "");
+                            } else {
+                                Toast.makeText(MainActivity.this, getString(R.string.toast_account_deleted), Toast.LENGTH_LONG).show();
+                                logoutUser();
+                            }
+                        });
+                        return;
+                    }
                     if (!response.isSuccessful()) throw new Exception("Error " + response.code());
 
                     isRetryingConnection = false;
@@ -594,11 +624,13 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                                 } else {
                                     adapter.setMode(PlaylistAdapter.MODE_PRIVATE);
                                 }
+                                adapter.setCoverUsername(isSharedPreview ? sharedOwner : session.getUsername());
                                 adapter.notifyDataSetChanged();
                                 refreshSharedAddAllButton();
                                 pullSettingsOnce();
                                 if (isBound && musicService != null && musicService.getCurrentSong() != null) {
                                     adapter.setPlayingState(musicService.getCurrentSong().getPath(), musicService.isPlaying());
+                                    updatePlayerUI(musicService.getCurrentSong(), musicService.isPlaying());
                                 }
                                 mainHandler.postDelayed(() -> tvStatus.setVisibility(View.GONE), 3000);
                             } catch (Throwable t) {
@@ -647,7 +679,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         } else {
             cardHeader.setVisibility(View.VISIBLE);
             ivPlaylistHeader.setVisibility(View.VISIBLE);
-            String headerUrl = buildServerUrl("/cover", "username", session.getUsername(), "path", currentPath);
+            String headerUrl = buildServerUrl("/cover", "username",
+                    isSharedPreview ? sharedOwner : session.getUsername(), "path", currentPath);
 
             Glide.with(this)
                     .load(headerUrl)
@@ -725,6 +758,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
                 if (ivPlaylistHeader != null) ivPlaylistHeader.setVisibility(View.GONE);
 
+                adapter.setCoverUsername(session.getUsername());
                 adapter.setMode(PlaylistAdapter.MODE_PRIVATE);
                 adapter.notifyDataSetChanged();
             }
@@ -798,24 +832,23 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         String urlToTry = null;
         File localBackup = null;
 
-        if (song.getPath().startsWith("content://")) {
-            android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
-            try {
-                mmr.setDataSource(this, Uri.parse(song.getPath()));
-                byte[] embeddedArt = mmr.getEmbeddedPicture();
-                if (embeddedArt != null) {
-                    if (ivCover != null)
-                        Glide.with(this).load(embeddedArt).placeholder(R.mipmap.ic_launcher).into(ivCover);
-                    return;
-                }
-            } catch (Exception e) {
-            } finally {
-                try {
-                    mmr.release();
-                } catch (Exception e) {
-                }
+        if (song.getPath().startsWith("content://") || song.getPath().startsWith("/")) {
+            byte[] embeddedArt = readEmbeddedArt(song.getPath());
+            if (embeddedArt != null) {
+                if (ivCover != null)
+                    Glide.with(this).load(embeddedArt).placeholder(R.mipmap.ic_launcher).into(ivCover);
+                return;
             }
-            urlToTry = buildServerUrl("/cover", "username", (isSharedPreview ? sharedOwner : session.getUsername()), "path", currentPath);
+        }
+
+        if (song.getPath().startsWith("content://")) {
+            String songPlaylist = offlineDB != null ? offlineDB.getPlaylistForLocalSong(song.getPath(), currentPath) : null;
+            if (songPlaylist != null) {
+                urlToTry = buildServerUrl("/cover", "username", session.getUsername(), "path", songPlaylist);
+                File coverFile = new File(getDir("offline_music", Context.MODE_PRIVATE),
+                        "cover_" + songPlaylist.replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg");
+                if (coverFile.exists()) localBackup = coverFile;
+            }
         } else if (song.getPath().startsWith("/")) {
             if (offlineDB != null) {
                 String originalPath = offlineDB.getServerPathForLocalFile(song.getPath());
@@ -1552,9 +1585,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if(!isSharedPreview) fabAdd.show();
         }
         else if(isSharedPreview) {
-            isSharedPreview = false;
-            sharedOwner = "";
-            sharedToken = "";
+            exitSharedPreview();
             fetchMusicContent(Config.SERVER_URL, "");
         }
         else if(!currentPath.isEmpty()) {
@@ -2621,6 +2652,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         isSharedPreview = true;
                         sharedOwner = owner;
                         sharedToken = token;
+                        sharedRootPath = type.equals("file") ? null : path;
 
                         if (type.equals("file")) {
                             MusicItem item = new MusicItem(name, "file", path, artist);
@@ -2629,6 +2661,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                             currentPath = name;
 
                             adapter.setCurrentPath(currentPath);
+                            adapter.setCoverUsername(owner);
                             adapter.setMode(PlaylistAdapter.MODE_SHARED);
                             updateTitleAndFab(getString(R.string.title_shared), false);
 
@@ -3002,4 +3035,31 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 .replaceAll("^(\\d+[\\s_\\-]*)+", "")
                 .trim();
     }
+
+    private void exitSharedPreview() {
+        isSharedPreview = false;
+        sharedOwner = "";
+        sharedToken = "";
+        sharedRootPath = null;
+    }
+
+    private boolean isInsideSharedRoot(String folderPath) {
+        if (sharedRootPath == null || folderPath == null) return false;
+        String p = folderPath.replace("\\", "/");
+        return p.equals(sharedRootPath) || p.startsWith(sharedRootPath + "/");
+    }
+
+    private byte[] readEmbeddedArt(String path) {
+        android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
+        try {
+            if (path.startsWith("content://")) mmr.setDataSource(this, Uri.parse(path));
+            else mmr.setDataSource(path);
+            return mmr.getEmbeddedPicture();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
 }

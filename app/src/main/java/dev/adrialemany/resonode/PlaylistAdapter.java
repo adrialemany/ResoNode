@@ -322,4 +322,8 @@ public class PlaylistAdapter extends RecyclerView.Adapter<PlaylistAdapter.ViewHo
                 || "General".equals(item.getPath())
                 || "Playlists Públiques".equals(item.getPath()));
     }
+
+    public void setCoverUsername(String username) {
+        this.currentUsername = username;
+    }
 }

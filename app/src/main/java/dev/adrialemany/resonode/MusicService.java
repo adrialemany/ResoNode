@@ -743,6 +743,21 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         final MusicItem item = getCurrentSong();
         if (item == null) return;
 
+        if (item.getPath().startsWith("/") || item.getPath().startsWith("content://")) {
+            byte[] art = readEmbeddedArt(item.getPath());
+            if (art != null) {
+                Glide.with(this).asBitmap().load(art)
+                        .into(new CustomTarget<Bitmap>(512, 512) {
+                            @Override
+                            public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
+                                renderNotification(item, resource);
+                            }
+                            @Override public void onLoadCleared(@Nullable android.graphics.drawable.Drawable placeholder) {}
+                        });
+                return;
+            }
+        }
+
         String artUrl = "";
         File localCover = null;
 
@@ -768,6 +783,13 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                     if(localCover != null && localCover.exists()) break;
                 }
             }
+        } else if (item.getPath().startsWith("content://")) {
+            String pl = offlineDB != null ? offlineDB.getPlaylistForLocalSong(item.getPath(), null) : null;
+            if (pl != null) {
+                try { artUrl = Config.SERVER_URL + "/cover?username=" + currentUsername + "&path=" + URLEncoder.encode(pl, "UTF-8"); } catch (Exception e) {}
+                localCover = new File(getDir("offline_music", Context.MODE_PRIVATE),
+                        "cover_" + pl.replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg");
+            }
         } else {
             try { artUrl = Config.SERVER_URL + "/cover?username=" + currentStreamUser() + "&path=" + URLEncoder.encode(item.getPath(), "UTF-8"); } catch (Exception e) {}
         }
@@ -780,7 +802,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                 .load(artUrl)
                 .error(Glide.with(this).asBitmap().load(finalLocalCover))
                 .placeholder(R.mipmap.ic_launcher)
-                .into(new CustomTarget<Bitmap>() {
+                .into(new CustomTarget<Bitmap>(512, 512) {
                     @Override
                     public void onResourceReady(@NonNull Bitmap resource, @Nullable Transition<? super Bitmap> transition) {
                         renderNotification(item, resource);
@@ -919,5 +941,18 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
     public boolean isShuffleEnabled() {
         return isShuffle;
+    }
+
+    private byte[] readEmbeddedArt(String path) {
+        android.media.MediaMetadataRetriever mmr = new android.media.MediaMetadataRetriever();
+        try {
+            if (path.startsWith("content://")) mmr.setDataSource(this, Uri.parse(path));
+            else mmr.setDataSource(path);
+            return mmr.getEmbeddedPicture();
+        } catch (Exception e) {
+            return null;
+        } finally {
+            try { mmr.release(); } catch (Exception ignored) {}
+        }
     }
 }

@@ -322,4 +322,23 @@ public class OfflineDB extends SQLiteOpenHelper {
                 new String[]{oldName});
         db.close();
     }
+
+    public String getPlaylistForLocalSong(String filePath, String preferred) {
+        String first = null;
+        Cursor c = null;
+        try {
+            c = getReadableDatabase().query(TABLE_SONGS, new String[]{KEY_PLAYLIST},
+                    KEY_FILE_PATH + "=?", new String[]{filePath}, null, null, null);
+            while (c.moveToNext()) {
+                String pl = c.getString(0);
+                if (pl == null) continue;
+                if (pl.equals(preferred)) return pl;
+                if (first == null) first = pl;
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return first;
+    }
 }
