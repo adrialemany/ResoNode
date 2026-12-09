@@ -10,8 +10,8 @@ android {
         applicationId = "dev.adrialemany.resonode"
         minSdk = 19
         targetSdk = 34
-        versionCode = 52
-        versionName = "4.1"
+        versionCode = 53
+        versionName = "5.3"
 
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
@@ -56,8 +56,6 @@ dependencies {
     implementation("com.github.bumptech.glide:glide:4.16.0")
     annotationProcessor("com.github.bumptech.glide:compiler:4.16.0")
 
-    implementation("com.sun.mail:android-mail:1.6.7")
-    implementation("com.sun.mail:android-activation:1.6.7")
     implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
     implementation("androidx.media:media:1.6.0")
 

@@ -1,0 +1,1 @@
+Stream music from your own self-hosted server, or use it as an offline player

@@ -80,6 +80,12 @@ import androidx.recyclerview.widget.ItemTouchHelper;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import java.util.Collections;
 
+import android.content.res.ColorStateList;
+import androidx.core.widget.ImageViewCompat;
+
+import android.widget.CheckBox;
+import androidx.core.widget.CompoundButtonCompat;
+
 public class MainActivity extends AppCompatActivity implements NavigationView.OnNavigationItemSelectedListener {
 
     private Intent pendingIntentToHandle = null;
@@ -145,6 +151,10 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private MusicItem playlistCoverTarget = null;
 
     private ImageButton btnQueue;
+    private ImageButton btnTimer;
+    private static final int SLEEP_STEP_MIN = 5;
+    private static final int SLEEP_MAX_MIN = 120;
+    private static final int SLEEP_DEFAULT_MIN = 30;
     private int currentTintColor = 0xFFF2B327;
     private final Paint swipePaint = new Paint();
     private BottomSheetDialog queueDialog;
@@ -152,6 +162,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private TextView tvQueueEmpty;
 
     private boolean settingsPulled = false;
+    private FastScrollBar fastScroll;
 
     private OkHttpClient createClient() {
         OkHttpClient.Builder builder = new OkHttpClient.Builder()
@@ -303,6 +314,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             });
             musicService.setQueueListener(() -> mainHandler.post(MainActivity.this::refreshQueueDialog));
+            musicService.setSleepTimerListener(() -> mainHandler.post(MainActivity.this::refreshTimerIcon));
+            refreshTimerIcon();
             MusicItem savedSong = musicService.getCurrentSong();
             if (savedSong != null) {
                 updatePlayerUI(savedSong, musicService.isPlaying());
@@ -490,6 +503,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             Config.SERVER_URL = prefs.getString("last_server_url", "");
         }
         checkForUpdates();
+        showCachedHome();
         fetchMusicContent(Config.SERVER_URL, "");
         pendingIntentToHandle = getIntent();
         if (Build.VERSION.SDK_INT >= 33) {
@@ -605,10 +619,12 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                                 }
                                 PlaylistOrder.sort(temp, order);
                                 PlaylistOrder.sortFoldersByName(temp);
+                                if (currentFolderRequest.isEmpty() && !isSharedPreview) saveHomeCache(temp);
                                 musicList.clear();
                                 musicList.addAll(temp);
                                 updateTitleAndFab(currentPath, finalIsVault);
                                 if (adapter != null) adapter.setCurrentPath(currentPath);
+                                if (fastScroll != null) fastScroll.setEnabled(!currentPath.isEmpty());
                                 updateHeaderImage();
 
                                 if (currentPath.equals("General") || currentPath.startsWith("General/")) adapter.setMode(PlaylistAdapter.MODE_PUBLIC);
@@ -679,8 +695,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         } else {
             cardHeader.setVisibility(View.VISIBLE);
             ivPlaylistHeader.setVisibility(View.VISIBLE);
-            String headerUrl = buildServerUrl("/cover", "username",
-                    isSharedPreview ? sharedOwner : session.getUsername(), "path", currentPath);
+            Object headerUrl = CoverModel.of(isSharedPreview ? sharedOwner : session.getUsername(), currentPath);
 
             Glide.with(this)
                     .load(headerUrl)
@@ -755,6 +770,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 tvStatus.setVisibility(View.VISIBLE);
 
                 if (adapter != null) adapter.setCurrentPath(currentPath);
+                if (fastScroll != null) fastScroll.setEnabled(!currentPath.isEmpty());
 
                 if (ivPlaylistHeader != null) ivPlaylistHeader.setVisibility(View.GONE);
 
@@ -829,7 +845,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         updatePlayIcons(isPlaying);
 
-        String urlToTry = null;
+        Object urlToTry = null;
         File localBackup = null;
 
         if (song.getPath().startsWith("content://") || song.getPath().startsWith("/")) {
@@ -844,7 +860,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (song.getPath().startsWith("content://")) {
             String songPlaylist = offlineDB != null ? offlineDB.getPlaylistForLocalSong(song.getPath(), currentPath) : null;
             if (songPlaylist != null) {
-                urlToTry = buildServerUrl("/cover", "username", session.getUsername(), "path", songPlaylist);
+                urlToTry = CoverModel.of(session.getUsername(), songPlaylist);
                 File coverFile = new File(getDir("offline_music", Context.MODE_PRIVATE),
                         "cover_" + songPlaylist.replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg");
                 if (coverFile.exists()) localBackup = coverFile;
@@ -853,7 +869,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (offlineDB != null) {
                 String originalPath = offlineDB.getServerPathForLocalFile(song.getPath());
                 if (originalPath != null) {
-                    urlToTry = buildServerUrl("/cover", "username", (isSharedPreview ? sharedOwner : session.getUsername()), "path", originalPath);
+                    urlToTry = CoverModel.of(isSharedPreview ? sharedOwner : session.getUsername(), originalPath);
                 }
 
                 List<MusicItem> playlists = offlineDB.getOfflinePlaylists();
@@ -872,7 +888,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             }
         } else {
-            urlToTry = buildServerUrl("/cover", "username", (isSharedPreview ? sharedOwner : session.getUsername()), "path", song.getPath());
+            urlToTry = CoverModel.of(isSharedPreview ? sharedOwner : session.getUsername(), song.getPath());
         }
 
         if (ivCover != null) {
@@ -1064,6 +1080,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         recyclerView.setAdapter(adapter);
         attachSwipeToQueue();
+        fastScroll = new FastScrollBar(recyclerView);
+        fastScroll.setColor(currentTintColor);
+        fastScroll.setEnabled(!currentPath.isEmpty());
 
         recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
@@ -1334,6 +1353,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         btnShuffle = findViewById(R.id.btn_shuffle);
         btnRepeat = findViewById(R.id.btn_repeat);
         btnQueue = findViewById(R.id.btn_queue);
+        btnTimer = findViewById(R.id.btn_timer);
+        if (btnTimer != null) btnTimer.setOnClickListener(v -> showSleepTimerDialog());
 
         miniSet.clone(playerRoot);
         fullSet.clone(this, R.layout.player_expanded);
@@ -1661,6 +1682,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         super.onDestroy();
         if (queueDialog != null) queueDialog.dismiss();
         if (isBound && musicService != null) musicService.setQueueListener(null);
+        if (isBound && musicService != null) musicService.setSleepTimerListener(null);
         if(isBound) unbindService(serviceConnection);
     }
 
@@ -1942,7 +1964,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         JSONObject json = new JSONObject(response.body().string());
                         final int serverVersion = json.getInt("version");
                         final String serverChangelog = json.optString("changelog", getString(R.string.changelog_default));
-                        if (serverVersion > currentVersionCode) {
+                        if (serverVersion > currentVersionCode && !installedFromStore()) {
                             mainHandler.post(new Runnable() { @Override public void run() { showUpdateDialog(serverVersion); } });
                         } else if (serverVersion == currentVersionCode) {
                             mainHandler.post(new Runnable() { @Override public void run() { checkAndShowChangelog(serverVersion, serverChangelog); } });
@@ -2263,6 +2285,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             default: tintColor = 0xFFF2B327; break;
         }
         currentTintColor = tintColor;
+        refreshTimerIcon();
 
         if (btnAddShared != null) {
             btnAddShared.setColorFilter(tintColor, android.graphics.PorterDuff.Mode.SRC_IN);
@@ -2312,6 +2335,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         if (adapter != null) {
             adapter.setIconColor(tintColor);
         }
+        if (fastScroll != null) fastScroll.setColor(tintColor);
 
         boolean isPlaying = false;
         if (isBound && musicService != null) isPlaying = musicService.isPlaying();
@@ -3059,6 +3083,164 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             return null;
         } finally {
             try { mmr.release(); } catch (Exception ignored) {}
+        }
+    }
+
+    private void showSleepTimerDialog() {
+        if (!isBound || musicService == null) return;
+        final boolean active = musicService.isSleepTimerActive();
+
+        View view = getLayoutInflater().inflate(R.layout.dialog_sleep_timer, null);
+        final TextView tvValue = view.findViewById(R.id.tv_timer_value);
+        final SeekBar sb = view.findViewById(R.id.sb_timer);
+        final CheckBox cbEnd = view.findViewById(R.id.cb_timer_end_of_song);
+
+        ColorStateList tint = ColorStateList.valueOf(currentTintColor);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            sb.setProgressTintList(tint);
+            sb.setThumbTintList(tint);
+        }
+        CompoundButtonCompat.setButtonTintList(cbEnd, tint);
+
+        sb.setMax(SLEEP_MAX_MIN / SLEEP_STEP_MIN);
+
+        if (musicService.isSleepAtEndOfSong()) {
+            cbEnd.setChecked(true);
+            sb.setProgress(SLEEP_DEFAULT_MIN / SLEEP_STEP_MIN);
+        } else if (active) {
+            long ms = musicService.getSleepRemainingMs();
+            int steps = (int) Math.ceil(ms / (SLEEP_STEP_MIN * 60_000.0));
+            sb.setProgress(Math.max(1, Math.min(sb.getMax(), steps)));
+        } else {
+            sb.setProgress(SLEEP_DEFAULT_MIN / SLEEP_STEP_MIN);
+        }
+
+        final boolean[] changed = {false};
+        final Runnable refresh = () -> {
+            boolean end = cbEnd.isChecked();
+            sb.setEnabled(!end);
+            sb.setAlpha(end ? 0.4f : 1f);
+            if (end) tvValue.setText(getString(R.string.timer_end_of_song));
+            else if (sb.getProgress() == 0) tvValue.setText(getString(R.string.timer_off_label));
+            else tvValue.setText(getString(R.string.timer_value, sb.getProgress() * SLEEP_STEP_MIN));
+        };
+        refresh.run();
+
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
+                if (fromUser) changed[0] = true;
+                refresh.run();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        cbEnd.setOnCheckedChangeListener((b, checked) -> {
+            changed[0] = true;
+            refresh.run();
+        });
+
+        String title;
+        if (!active) {
+            title = getString(R.string.timer_title);
+        } else if (musicService.isSleepAtEndOfSong()) {
+            title = getString(R.string.timer_remaining_end_of_song);
+        } else {
+            long ms = musicService.getSleepRemainingMs();
+            title = getString(R.string.timer_remaining, (int) ((ms + 59_999) / 60_000));
+        }
+
+        new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(view)
+                .setPositiveButton(getString(R.string.btn_ok), (d, w) -> {
+                    if (!isBound || musicService == null) return;
+                    if (active && !changed[0]) return;
+
+                    if (cbEnd.isChecked()) {
+                        musicService.setSleepAtEndOfSong();
+                        Toast.makeText(this, getString(R.string.timer_remaining_end_of_song), Toast.LENGTH_SHORT).show();
+                    } else if (sb.getProgress() == 0) {
+                        if (musicService.isSleepTimerActive()) {
+                            musicService.cancelSleepTimer();
+                            Toast.makeText(this, getString(R.string.toast_timer_off), Toast.LENGTH_SHORT).show();
+                        }
+                    } else {
+                        int minutes = sb.getProgress() * SLEEP_STEP_MIN;
+                        musicService.setSleepTimer(minutes);
+                        Toast.makeText(this, getString(R.string.toast_timer_set, minutes), Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(getString(R.string.btn_cancel), null)
+                .show();
+    }
+
+    private void refreshTimerIcon() {
+        if (btnTimer == null) return;
+        boolean active = isBound && musicService != null && musicService.isSleepTimerActive();
+        ImageViewCompat.setImageTintList(btnTimer, ColorStateList.valueOf(active ? currentTintColor : 0xFFFFFFFF));
+    }
+
+
+    private String homeCacheKey() {
+        String user = session.getUsername();
+        return user == null ? null : "home_cache_" + user;
+    }
+
+    private void saveHomeCache(List<MusicItem> items) {
+        String key = homeCacheKey();
+        if (key == null) return;
+        JSONArray arr = new JSONArray();
+        for (MusicItem m : items) {
+            if (m.getPath().startsWith("content://")) continue;
+            try {
+                JSONObject o = new JSONObject();
+                o.put("name", m.getName());
+                o.put("type", m.getType());
+                o.put("path", m.getPath());
+                o.put("artist", m.getArtist());
+                arr.put(o);
+            } catch (Exception ignored) {}
+        }
+        getSharedPreferences("ResoNodePrefs", MODE_PRIVATE).edit().putString(key, arr.toString()).apply();
+    }
+
+    private void showCachedHome() {
+        if (isLocalMode || isSharedPreview || !NetworkReceiver.isConnected(this)) return;
+        String key = homeCacheKey();
+        if (key == null) return;
+        String json = getSharedPreferences("ResoNodePrefs", MODE_PRIVATE).getString(key, null);
+        if (json == null) return;
+        try {
+            JSONArray arr = new JSONArray(json);
+            List<MusicItem> items = new ArrayList<>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.getJSONObject(i);
+                items.add(new MusicItem(o.getString("name"), o.getString("type"),
+                        o.getString("path"), o.optString("artist", "")));
+            }
+            musicList.clear();
+            musicList.addAll(items);
+            currentPath = "";
+            adapter.setCurrentPath("");
+            adapter.setCoverUsername(session.getUsername());
+            adapter.setMode(PlaylistAdapter.MODE_PRIVATE);
+            adapter.notifyDataSetChanged();
+            updateTitleAndFab("", false);
+        } catch (Exception ignored) {}
+    }
+
+    private static final java.util.Set<String> STORE_INSTALLERS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "org.fdroid.fdroid", "org.fdroid.basic", "org.fdroid.fdroid.privileged",
+            "com.looker.droidify", "com.machiav3lli.fdroid"));
+
+    private boolean installedFromStore() {
+        try {
+            String installer = Build.VERSION.SDK_INT >= 30
+                    ? getPackageManager().getInstallSourceInfo(getPackageName()).getInstallingPackageName()
+                    : getPackageManager().getInstallerPackageName(getPackageName());
+            return installer != null && STORE_INSTALLERS.contains(installer);
+        } catch (Exception e) {
+            return false;
         }
     }
 

@@ -307,4 +307,42 @@
     <string name="msg_old_package_detected">Encara tens instal·lada una versió antiga de ResoNode. Desinstal·la-la per a no tindre l\'app dos voltes. Revisa l\'apartat de personalització i el Wrapped a Configuració. Hauràs de tornar a descarregar la música offline.</string>
     <string name="share_message_song">Escolta la cançó \"%1$s\" a ResoNode!\n\n%2$s</string>
     <string name="toast_account_deleted">El teu compte ja no existeix al servidor</string>
+
+    <!-- Temporitzador -->
+    <string name="timer_title">Temporitzador</string>
+    <string name="timer_off_label">Desactivat</string>
+    <string name="timer_value">%1$d min</string>
+    <string name="timer_end_of_song">En acabar la cançó</string>
+    <string name="timer_turn_off">Apagar temporitzador</string>
+    <string name="timer_remaining">Temporitzador: queden %1$d min</string>
+    <string name="timer_remaining_end_of_song">La música s\'aturarà en acabar la cançó</string>
+    <string name="toast_timer_set">Temporitzador: %1$d min</string>
+    <string name="toast_timer_off">Temporitzador apagat</string>
+
+    <string name="label_crossfade">Fos entre cançons</string>
+    <string name="hint_crossfade">La següent cançó comença mentre l\'actual s\'esvaeix</string>
+    <string name="label_seconds_short">%1$d s</string>
+
+    <string name="section_audio">ÀUDIO</string>
+    <string name="section_storage">EMMAGATZEMATGE</string>
+
+    <!-- Equalitzador -->
+    <string name="btn_app_equalizer">Equalitzador</string>
+    <string name="eq_title">Equalitzador</string>
+    <string name="eq_enable">Activar equalitzador</string>
+    <string name="eq_preset_label">Preajust</string>
+    <string name="eq_preset_flat">Pla</string>
+    <string name="eq_preset_bass">Greus</string>
+    <string name="eq_preset_treble">Aguts</string>
+    <string name="eq_preset_vocal">Veu</string>
+    <string name="eq_preset_pop">Pop</string>
+    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_electronic">Electrònica</string>
+    <string name="eq_preset_acoustic">Acústica</string>
+    <string name="eq_preset_custom">Personalitzat</string>
+    <string name="eq_bass_boost">Reforç de greus</string>
+    <string name="eq_normalize">Normalitzar volum</string>
+    <string name="eq_normalize_hint">Iguala el volum entre cançons fortes i suaus</string>
+    <string name="eq_reset">RESTABLIR</string>
+    <string name="eq_unsupported">Aquest dispositiu no admet l\'equalitzador</string>
 </resources>

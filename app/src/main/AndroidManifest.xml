@@ -74,6 +74,10 @@
         <activity android:name="dev.adrialemany.resonode.SettingsActivity"
             android:theme="@style/Theme.ResoNode"/>
 
+        <activity android:name=".EqualizerActivity"
+            android:theme="@style/Theme.ResoNode"
+            android:exported="false" />
+
         <activity android:name="dev.adrialemany.resonode.EditPlaylistActivity"
             android:theme="@style/Theme.ResoNode"
             android:exported="false" />

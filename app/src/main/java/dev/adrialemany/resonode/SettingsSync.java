@@ -165,9 +165,7 @@ public final class SettingsSync {
     }
 
     public static GlideUrl avatarUrl(String owner, String viewer, long version) {
-        return new GlideUrl(
-                url("/user/avatar", "username", owner, "viewer", viewer, "v", String.valueOf(version)),
-                new LazyHeaders.Builder().addHeader("x-secret-key", Config.API_SECRET_KEY).build());
+        return CoverModel.avatar(owner, viewer, version);
     }
 
 

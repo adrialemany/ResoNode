@@ -1,0 +1,29 @@
+ResoNode is a music player for your own library. Host your MP3s on your own computer with the free ResoNode server and listen to them anywhere, with no subscriptions, no ads and no tracking. You can also use it without any server as a local player for the music on your device.
+
+<b>Two ways to use it</b>
+• <b>With your own server:</b> stream your library from home. The server runs on any PC (Python/FastAPI) and is reachable through a Cloudflare Tunnel, so you don't need a static IP, port forwarding or a VPN. The app finds your server automatically through an encrypted GitHub Gist. To join a server you need an invitation code from its administrator.
+• <b>Local mode:</b> no account and no server. Create playlists with songs stored on your phone.
+
+<b>Features</b>
+• Playlists: create, rename, change the cover and reorder songs by dragging
+• The Vault: browse the whole server library by artist and album, and search it
+• Public playlists shared by everyone on the same server
+• Offline mode: download playlists and keep listening without connection; the app switches automatically
+• Add songs from your device to any playlist
+• Play queue: add songs by swiping, reorder and remove them
+• Crossfade between songs (0–12 s)
+• Built-in equalizer with presets, bass boost and volume normalization
+• Sleep timer, or stop at the end of the current song
+• Wrapped: your listening statistics, private or in a server-wide ranking (off by default)
+• Share playlists and songs with other users of your server
+• Lock screen and notification controls, Bluetooth headset buttons
+• Customizable look: icon styles, accent colours and pure black theme
+• Available in English, Spanish and Catalan
+• Works on Android 4.4 and newer
+
+<b>Privacy</b>
+ResoNode contains no ads, analytics or trackers. The app only talks to the server you connect to and to GitHub (to find that server's current address). Your server receives your username and password, your device model, your profile picture and language setting (synced between your devices), and your listening history only if you turn Wrapped on.
+
+<b>Good to know</b>
+• Server mode needs a ResoNode server. Setup instructions are in the GitHub repository.
+• Share links only work between users of the same server.

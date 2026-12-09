@@ -307,4 +307,46 @@
     <string name="msg_old_package_detected">An old version of ResoNode is still installed. Uninstall it so you don\'t have the app twice. Check your personalization and ResoNode Wrapped in Settings. You will need to download your offline music again.</string>
     <string name="share_message_song">Listen to the song \"%1$s\" on ResoNode!\n\n%2$s</string>
     <string name="toast_account_deleted">Your account no longer exists on the server</string>
+
+    <!-- Temporizador -->
+    <string name="timer_title">Sleep timer</string>
+    <string name="timer_off_label">Off</string>
+    <string name="timer_value">%1$d min</string>
+    <string name="timer_end_of_song">End of song</string>
+    <string name="timer_turn_off">Turn off timer</string>
+    <string name="timer_remaining">Timer: %1$d min left</string>
+    <string name="timer_remaining_end_of_song">Playback will stop at the end of the song</string>
+    <string name="toast_timer_set">Timer set: %1$d min</string>
+    <string name="toast_timer_off">Timer turned off</string>
+
+    <string name="label_crossfade">Crossfade</string>
+    <string name="hint_crossfade">The next song starts while the current one fades out</string>
+    <string name="label_seconds_short">%1$d s</string>
+
+    <string name="section_audio">AUDIO</string>
+    <string name="section_storage">STORAGE</string>
+
+    <!-- Ecualizador -->
+    <string name="btn_app_equalizer">Equalizer</string>
+    <string name="eq_title">Equalizer</string>
+    <string name="eq_enable">Enable equalizer</string>
+    <string name="eq_preset_label">Preset</string>
+    <string name="eq_preset_flat">Flat</string>
+    <string name="eq_preset_bass">Bass</string>
+    <string name="eq_preset_treble">Treble</string>
+    <string name="eq_preset_vocal">Vocal</string>
+    <string name="eq_preset_pop">Pop</string>
+    <string name="eq_preset_rock">Rock</string>
+    <string name="eq_preset_electronic">Electronic</string>
+    <string name="eq_preset_acoustic">Acoustic</string>
+    <string name="eq_preset_custom">Custom</string>
+    <string name="eq_bass_boost">Bass boost</string>
+    <string name="eq_normalize">Normalize volume</string>
+    <string name="eq_normalize_hint">Evens out the volume between loud and quiet songs</string>
+    <string name="eq_reset">RESET</string>
+    <string name="eq_unsupported">This device does not support the equalizer</string>
+    <string name="eq_db" translatable="false">%1$+.1f dB</string>
+    <string name="eq_hz" translatable="false">%1$d Hz</string>
+    <string name="eq_khz" translatable="false">%1$.1f kHz</string>
+    <string name="eq_percent" translatable="false">%1$d %%</string>
 </resources>

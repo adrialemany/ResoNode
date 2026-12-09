@@ -43,6 +43,8 @@ import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
 
+import android.widget.SeekBar;
+
 public class SettingsActivity extends AppCompatActivity {
 
     @Override
@@ -147,6 +149,7 @@ public class SettingsActivity extends AppCompatActivity {
 
         setupSpinners();
         setupLanguageSpinner();
+        setupCrossfade();
 
         String currentModel = session.getDeviceModel();
         tvDeviceInfo.setText(currentModel);
@@ -155,6 +158,8 @@ public class SettingsActivity extends AppCompatActivity {
         calculateStorageUsage();
         btnClearMusic.setOnClickListener(v -> showClearConfirmation());
         btnOpenEq.setOnClickListener(v -> openEqualizer());
+        findViewById(R.id.btn_app_eq).setOnClickListener(v ->
+                startActivity(new Intent(this, EqualizerActivity.class)));
 
         setupWrappedLogic();
 
@@ -454,5 +459,28 @@ public class SettingsActivity extends AppCompatActivity {
     public void finish() {
         super.finish();
         overridePendingTransition(R.anim.hold, R.anim.slide_down_exit);
+    }
+
+    private void setupCrossfade() {
+        SeekBar sb = findViewById(R.id.sb_crossfade);
+        TextView tv = findViewById(R.id.tv_crossfade_value);
+        if (sb == null || tv == null) return;
+
+        SharedPreferences prefs = getSharedPreferences("ResoNodePrefs", MODE_PRIVATE);
+        sb.setMax(12);
+        sb.setProgress(prefs.getInt("crossfade_seconds", 0));
+
+        Runnable show = () -> tv.setText(sb.getProgress() == 0
+                ? getString(R.string.timer_off_label)
+                : getString(R.string.label_seconds_short, sb.getProgress()));
+        show.run();
+
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean fromUser) { show.run(); }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {
+                prefs.edit().putInt("crossfade_seconds", s.getProgress()).apply();
+            }
+        });
     }
 }

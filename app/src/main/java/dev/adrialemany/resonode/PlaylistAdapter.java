@@ -147,12 +147,7 @@ public class PlaylistAdapter extends RecyclerView.Adapter<PlaylistAdapter.ViewHo
                         .placeholder(R.mipmap.ic_launcher)
                         .into(holder.ivIcon);
             } else {
-                String playlistCoverUrl = null;
-                if (!currentPath.isEmpty()) {
-                    try {
-                        playlistCoverUrl = Config.SERVER_URL + "/cover?username=" + currentUsername + "&path=" + URLEncoder.encode(currentPath, "UTF-8");
-                    } catch (Exception e) {}
-                }
+                Object playlistCoverUrl = CoverModel.of(currentUsername, currentPath);
                 Glide.with(context)
                         .load(playlistCoverUrl)
                         .diskCacheStrategy(DiskCacheStrategy.ALL)
@@ -161,18 +156,12 @@ public class PlaylistAdapter extends RecyclerView.Adapter<PlaylistAdapter.ViewHo
                         .into(holder.ivIcon);
             }
         } else {
-            String onlineUrlToTry = null;
+            Object onlineUrlToTry = null;
             if (item.getPath().startsWith("/")) {
                 String originalServerPath = offlineDB.getServerPathForLocalFile(item.getPath());
-                if (originalServerPath != null) {
-                    try {
-                        onlineUrlToTry = Config.SERVER_URL + "/cover?username=" + currentUsername + "&path=" + URLEncoder.encode(originalServerPath, "UTF-8");
-                    } catch (Exception e) {}
-                }
+                if (originalServerPath != null) onlineUrlToTry = CoverModel.of(currentUsername, originalServerPath);
             } else {
-                try {
-                    onlineUrlToTry = Config.SERVER_URL + "/cover?username=" + currentUsername + "&path=" + URLEncoder.encode(item.getPath(), "UTF-8");
-                } catch (Exception e) {}
+                onlineUrlToTry = CoverModel.of(currentUsername, item.getPath());
             }
 
             if (onlineUrlToTry != null) {

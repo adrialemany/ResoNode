@@ -79,6 +79,7 @@ An integrated, privacy-focused analytics engine designed to track listening habi
     ```
 
 2.  **Configuration:**
+    * Create a **secret** Gist at [gist.github.com](https://gist.github.com) with a single file named `resonode_url.json` (content: `{}`). The Gist ID is the last part of its URL.
     * Navigate to the `server/` directory.
     * Rename `server_config_template.py` to `server_config.py` (this file is git-ignored to prevent credential leakage).
     * Edit the file with your credentials:
@@ -102,6 +103,21 @@ For security reasons, user registration is strictly tied to server-side director
 
 If this physical folder does not exist, the API will automatically reject any registration attempt to prevent unauthorized access.
 
+### Invitation Code
+
+The Android app connects to your server using an **invitation code**, which bundles your Gist ID and your `API_SECRET_KEY`. The app uses them to find your server's current URL and to decrypt it.
+
+To generate it, fill in `GIST_ID` and `API_SECRET_KEY` in `server/server_config.py` and run:
+
+```bash
+cd user
+python invitation_code.py
+```
+
+Share the resulting code with your users. They enter it on the login screen together with their username and password.
+
+> ⚠️ Anyone with the invitation code can reach your server's API. Share it only with people you trust. If it leaks, change `API_SECRET_KEY`, restart the server and send the new code to your users.
+
 ## Client Installation (Android)
 
 You can install the ResoNode client either by downloading the pre-compiled application or by building it manually from the source code.
@@ -110,7 +126,7 @@ You can install the ResoNode client either by downloading the pre-compiled appli
 1. Navigate to the [Releases page](https://github.com/adrialemany/ResoNode/releases) of this repository.
 2. Download the latest `.apk` file to your Android device.
 3. Open the file and install it (you may need to enable "Install from Unknown Sources" in your device settings).
-4. Upon launching the app, enter your server credentials as prompted.
+4. Upon launching the app, enter your username, password and the **invitation code** provided by your server administrator. You can also tap **Local mode** to use ResoNode as an offline player for music stored on your device, without a server.
 
 ### Option B: Build from Source (Advanced)
 1. Open the project in **Android Studio**.
@@ -147,3 +163,7 @@ ResoNode includes a built-in Over-The-Air update mechanism. You can deploy new c
     * It detects the latest compiled APK from the `app/build/` folder.
     * Enter the new Version Code and a Changelog.
     * Deploy via Local Network (SSH/SCP) or Remote Network (HTTP POST via Cloudflare using your `ADMIN_SECRET_KEY`).
+    
+## License
+
+ResoNode is free software, released under the [GNU General Public License v3.0 or later](LICENSE).

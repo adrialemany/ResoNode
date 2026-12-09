@@ -1,0 +1,29 @@
+ResoNode és un reproductor per a la teua pròpia biblioteca de música. Guarda els teus MP3 al teu ordinador amb el servidor gratuït de ResoNode i escolta'ls des de qualsevol lloc, sense subscripcions, sense anuncis i sense rastreig. També la pots fer servir sense servidor, com a reproductor local de la música del teu mòbil.
+
+<b>Dues maneres de fer-la servir</b>
+• <b>Amb el teu propi servidor:</b> escolta la teua biblioteca des de casa. El servidor funciona en qualsevol PC (Python/FastAPI) i s'hi accedeix mitjançant un túnel de Cloudflare, així que no necessites IP fixa, obrir ports ni VPN. L'app troba el teu servidor automàticament a través d'un Gist de GitHub xifrat. Per a unir-te a un servidor necessites un codi d'invitació del seu administrador.
+• <b>Mode local:</b> sense compte i sense servidor. Crea llistes amb les cançons guardades al teu mòbil.
+
+<b>Funcions</b>
+• Llistes: crea, canvia el nom i la portada i reordena les cançons arrossegant-les
+• La Volta: explora tota la biblioteca del servidor per artista i àlbum, i cerca-hi
+• Llistes públiques compartides per tots els usuaris del servidor
+• Mode sense connexió: descarrega llistes i continua escoltant sense internet; l'app canvia de mode sola
+• Afig cançons del teu mòbil a qualsevol llista
+• Cua de reproducció: afig cançons lliscant, reordena-les i lleva-les
+• Fos entre cançons (0–12 s)
+• Equalitzador integrat amb preajustos, reforç de greus i normalització del volum
+• Temporitzador d'apagada, o parar en acabar la cançó
+• Wrapped: les teues estadístiques d'escolta, privades o en un rànquing del servidor (desactivat per defecte)
+• Comparteix llistes i cançons amb altres usuaris del teu servidor
+• Controls a la pantalla de bloqueig i a la notificació, botons d'auriculars Bluetooth
+• Aspecte personalitzable: estils d'icones, colors i tema negre pur
+• Disponible en català, castellà i anglés
+• Funciona en Android 4.4 o superior
+
+<b>Privacitat</b>
+ResoNode no té anuncis, analítiques ni rastrejadors. L'app només es comunica amb el servidor al qual et connectes i amb GitHub (per a trobar l'adreça actual d'eixe servidor). El teu servidor rep el teu nom d'usuari i contrasenya, el model del teu mòbil, la teua foto de perfil i el teu idioma (que se sincronitzen entre els teus dispositius), i el teu historial d'escolta només si actives Wrapped.
+
+<b>Cal tindre en compte</b>
+• El mode servidor necessita un servidor de ResoNode. Les instruccions per a muntar-lo estan al repositori de GitHub.
+• Els enllaços per a compartir només funcionen entre usuaris del mateix servidor.

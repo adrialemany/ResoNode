@@ -26,6 +26,8 @@
             android:orientation="vertical"
             android:padding="24dp">
 
+
+            <!-- ===== TU PERFIL ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -85,7 +87,86 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
 
-            <!-- ===== NOVA SECCIÓ: IDIOMA ===== -->
+            <!-- ===== AUDIO ===== -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/section_audio"
+                android:textColor="#F2B327"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.1"/>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/label_crossfade"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <SeekBar
+                    android:id="@+id/sb_crossfade"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:progressTint="#F2B327"
+                    android:thumbTint="#F2B327" />
+
+                <TextView
+                    android:id="@+id/tv_crossfade_value"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="88dp"
+                    android:gravity="end"
+                    android:textColor="#AAAAAA"
+                    android:textSize="14sp" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:text="@string/hint_crossfade"
+                android:textColor="#888888"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/btn_app_eq"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/btn_app_equalizer"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:background="?attr/selectableItemBackground"/>
+
+            <TextView
+                android:id="@+id/btn_open_eq"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/btn_open_system_equalizer"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:paddingTop="12dp"
+                android:paddingBottom="12dp"
+                android:background="?attr/selectableItemBackground"/>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#333333"
+                android:layout_marginTop="24dp"
+                android:layout_marginBottom="24dp"/>
+
+            <!-- ===== IDIOMA ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -108,8 +189,8 @@
                 android:background="#333333"
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
-            <!-- ===== FI SECCIÓ IDIOMA ===== -->
 
+            <!-- ===== RESONODE WRAPPED ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -162,6 +243,7 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
 
+            <!-- ===== PERSONALIZACIÓN DEL REPRODUCTOR ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -229,6 +311,7 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
 
+            <!-- ===== ESTE DISPOSITIVO / OTROS DISPOSITIVOS VINCULADOS ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -281,10 +364,11 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
 
+            <!-- ===== ALMACENAMIENTO ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="@string/section_storage_audio"
+                android:text="@string/section_storage"
                 android:textColor="#F2B327"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -328,17 +412,6 @@
                     style="@style/Widget.AppCompat.Button.Small"/>
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/btn_open_eq"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_open_system_equalizer"
-                android:textColor="#FFFFFF"
-                android:textSize="16sp"
-                android:paddingTop="12dp"
-                android:paddingBottom="12dp"
-                android:background="?attr/selectableItemBackground"/>
-
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
@@ -346,6 +419,7 @@
                 android:layout_marginTop="24dp"
                 android:layout_marginBottom="24dp"/>
 
+            <!-- ===== CÓDIGO FUENTE / PRIVACIDAD Y DATOS ===== -->
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -401,6 +475,7 @@
                 android:textColor="#444444"
                 android:layout_marginTop="40dp"
                 android:layout_marginBottom="20dp"/>
+
 
         </LinearLayout>
     </ScrollView>

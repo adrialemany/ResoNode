@@ -21,15 +21,17 @@ import json
 # --- ⚙️ SERVER CONFIGURATION ---
 try:
     import server_config
-    API_SECRET_KEY = server_config.API_SECRET_KEY
-    ADMIN_SECRET_KEY = getattr(server_config, 'ADMIN_SECRET_KEY', "admin_default")
-    SERVER_PORT = getattr(server_config, 'PORT', 5000)
-    print("✅ Configuration loaded from server_config.py")
 except ImportError:
-    print("⚠️ WARNING: server_config.py not found. Using default keys (UNSAFE).")
-    API_SECRET_KEY = "example_api_key"
-    ADMIN_SECRET_KEY = "admin_default"
-    SERVER_PORT = 5000
+    raise SystemExit("❌ server_config.py not found. Copy server_config_template.py to server_config.py and fill it in.")
+
+API_SECRET_KEY = getattr(server_config, 'API_SECRET_KEY', "")
+ADMIN_SECRET_KEY = getattr(server_config, 'ADMIN_SECRET_KEY', "")
+SERVER_PORT = getattr(server_config, 'PORT', 5000)
+
+_PLACEHOLDERS = {"", "put_your_secret_key_here", "put_your_admin_key_here"}
+if API_SECRET_KEY in _PLACEHOLDERS or ADMIN_SECRET_KEY in _PLACEHOLDERS:
+    raise SystemExit("❌ API_SECRET_KEY and ADMIN_SECRET_KEY must be set in server_config.py.")
+print("✅ Configuration loaded from server_config.py")
 
 
 app = FastAPI()

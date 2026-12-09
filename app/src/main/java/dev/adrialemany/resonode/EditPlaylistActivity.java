@@ -143,7 +143,7 @@ public class EditPlaylistActivity extends AppCompatActivity {
 
         Object coverModel = pendingCoverUri != null
                 ? pendingCoverUri
-                : buildUrl("/cover", "username", session.getUsername(), "path", playlistPath);
+                : CoverModel.of(session.getUsername(), playlistPath);
         Glide.with(this).load(coverModel)
                 .placeholder(R.mipmap.ic_launcher)
                 .error(R.mipmap.ic_launcher)

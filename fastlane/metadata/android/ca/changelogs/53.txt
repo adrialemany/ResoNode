@@ -1,0 +1,7 @@
+• Les llistes i les portades es carreguen a l'instant en obrir l'app
+• Corregit que una cançó de vegades sonara dues vegades seguides amb el fos o l'aleatori
+• Fos entre cançons (0–12 s)
+• Equalitzador integrat amb preajustos, reforç de greus i normalització del volum
+• Temporitzador d'apagada
+• Si la instal·les des de F-Droid, les actualitzacions arriben per F-Droid
+• Barra de desplaçament a les llistes per a moure't ràpid per les llistes llargues

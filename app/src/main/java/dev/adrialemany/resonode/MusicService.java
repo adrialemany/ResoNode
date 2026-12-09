@@ -170,6 +170,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private void notifyQueueChanged() { if (queueListener != null) queueListener.run(); }
 
     public void addToQueue(List<MusicItem> items, String username) {
+        if (!crossfading) cancelNext();
         for (MusicItem m : items) {
             if (m != null && !m.isFolder()) queue.add(new QueuedSong(m, username));
         }
@@ -185,12 +186,14 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void removeFromQueue(int position) {
+        if (!crossfading) cancelNext();
         if (position < 0 || position >= queue.size()) return;
         queue.remove(position);
         saveState();
     }
 
     public void moveInQueue(int from, int to) {
+        if (!crossfading) cancelNext();
         if (from < 0 || to < 0 || from >= queue.size() || to >= queue.size()) return;
         queue.add(to, queue.remove(from));
         saveState();
@@ -198,6 +201,275 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
     private String currentStreamUser() {
         return (currentQueued != null && currentQueued.username != null) ? currentQueued.username : currentUsername;
+    }
+
+    private static final long SLEEP_FADE_MS = 5000;
+    private final Handler sleepHandler = new Handler(Looper.getMainLooper());
+    private long sleepEndAt = 0;
+    private boolean sleepAtEndOfSong = false;
+    private boolean sleepFading = false;
+    private Runnable sleepTimerListener;
+
+    public void setSleepTimerListener(Runnable l) { this.sleepTimerListener = l; }
+    private void notifySleepTimerChanged() { if (sleepTimerListener != null) sleepTimerListener.run(); }
+
+    private final Runnable sleepFadeStep = new Runnable() {
+        @Override
+        public void run() {
+            long remaining = sleepEndAt - SystemClock.elapsedRealtime();
+            if (remaining <= 0) { finishSleepTimer(); return; }
+            setPlayerVolume(Math.min(1f, remaining / (float) SLEEP_FADE_MS));
+            sleepHandler.postDelayed(this, 100);
+        }
+    };
+
+    private final Runnable sleepFadeStart = () -> {
+        sleepFading = true;
+        sleepHandler.post(sleepFadeStep);
+    };
+
+    public void setSleepTimer(int minutes) {
+        cancelSleepTimerInternal();
+        long durationMs = minutes * 60_000L;
+        sleepEndAt = SystemClock.elapsedRealtime() + durationMs;
+        sleepHandler.postDelayed(sleepFadeStart, Math.max(0, durationMs - SLEEP_FADE_MS));
+        notifySleepTimerChanged();
+    }
+
+    public void setSleepAtEndOfSong() {
+        cancelSleepTimerInternal();
+        sleepAtEndOfSong = true;
+        notifySleepTimerChanged();
+    }
+
+    public void cancelSleepTimer() {
+        cancelSleepTimerInternal();
+        notifySleepTimerChanged();
+    }
+
+    private void cancelSleepTimerInternal() {
+        sleepHandler.removeCallbacks(sleepFadeStart);
+        sleepHandler.removeCallbacks(sleepFadeStep);
+        if (sleepFading) { sleepFading = false; setPlayerVolume(1f); }
+        sleepEndAt = 0;
+        sleepAtEndOfSong = false;
+    }
+
+    private void finishSleepTimer() {
+        sleepFading = false;
+        sleepEndAt = 0;
+        sleepAtEndOfSong = false;
+        pauseMusic();
+        setPlayerVolume(1f);
+        notifySleepTimerChanged();
+    }
+
+    private void setPlayerVolume(float v) {
+        try { if (mediaPlayer != null) mediaPlayer.setVolume(v, v); } catch (Exception ignored) {}
+    }
+
+    public boolean isSleepTimerActive() { return sleepEndAt > 0 || sleepAtEndOfSong; }
+    public boolean isSleepAtEndOfSong() { return sleepAtEndOfSong; }
+    public long getSleepRemainingMs() {
+        return sleepEndAt > 0 ? Math.max(0, sleepEndAt - SystemClock.elapsedRealtime()) : 0;
+    }
+    private static final int CROSSFADE_PRELOAD_MS = 10_000;
+    private final Handler crossfadeHandler = new Handler(Looper.getMainLooper());
+    private MediaPlayer nextPlayer = null;
+    private MusicItem nextItem = null;
+    private int nextIndex = -1;
+    private QueuedSong nextQueued = null;
+    private boolean nextPrepared = false;
+    private boolean crossfading = false;
+    private long crossfadeStartAt = 0;
+    private int crossfadeMs = 0;
+    private int audioSessionId = 0;
+
+    public int getAudioSessionId() { return audioSessionId; }
+
+    private int getCrossfadeSeconds() {
+        return getSharedPreferences("ResoNodePrefs", MODE_PRIVATE).getInt("crossfade_seconds", 0);
+    }
+
+    private void setVolumeSafe(MediaPlayer mp, float v) {
+        try { if (mp != null) mp.setVolume(v, v); } catch (Exception ignored) {}
+    }
+
+    private final Runnable crossfadeMonitor = new Runnable() {
+        @Override
+        public void run() {
+            try { checkCrossfade(); } catch (Exception ignored) {}
+            crossfadeHandler.postDelayed(this, crossfading ? 50 : 250);
+        }
+    };
+
+    private void checkCrossfade() {
+        if (crossfading) { stepCrossfade(); return; }
+        if (mediaPlayer == null || !mediaPlayer.isPlaying()) return;
+
+        int fadeMs = getCrossfadeSeconds() * 1000;
+        if (fadeMs <= 0 || isRepeatOne || sleepAtEndOfSong || sleepFading) {
+            if (nextPlayer != null) cancelNext();
+            return;
+        }
+
+        int dur = mediaPlayer.getDuration();
+        int pos = mediaPlayer.getCurrentPosition();
+        if (dur <= 0 || dur < fadeMs * 2 + 5000) return;
+
+        int remaining = dur - pos;
+        if (nextPlayer == null && remaining <= fadeMs + CROSSFADE_PRELOAD_MS) prepareNextPlayer();
+        if (nextPlayer != null && nextPrepared && remaining <= fadeMs) startCrossfade(fadeMs);
+    }
+
+    private boolean pickNext() {
+        nextQueued = null; nextIndex = -1; nextItem = null;
+        if (!queue.isEmpty()) {
+            nextQueued = queue.get(0);
+            nextItem = nextQueued.item;
+            return true;
+        }
+        if (playlist.isEmpty()) return false;
+        int idx = currentIndex;
+        for (int tries = 0; tries < playlist.size(); tries++) {
+            if (isShuffle) {
+                idx = new java.util.Random().nextInt(playlist.size());
+                if (idx == currentIndex && playlist.size() > 1) idx = (idx + 1) % playlist.size();
+            } else {
+                idx = (idx + 1) % playlist.size();
+            }
+            if (!playlist.get(idx).isFolder()) {
+                nextIndex = idx;
+                nextItem = playlist.get(idx);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void prepareNextPlayer() {
+        cancelNext();
+        if (!pickNext()) return;
+        try {
+            String path = nextItem.getPath();
+            String url;
+            boolean isLocal;
+            if (path.startsWith("/") || path.startsWith("content://")) {
+                url = path;
+                isLocal = true;
+            } else if (!NetworkReceiver.isConnected(getApplicationContext())) {
+                String localPath = findLocalPath(nextItem);
+                if (localPath == null) { cancelNext(); return; }
+                url = localPath;
+                isLocal = true;
+            } else {
+                String user = (nextQueued != null && nextQueued.username != null) ? nextQueued.username : currentUsername;
+                url = Config.SERVER_URL + "/stream?username=" + user + "&path=" + URLEncoder.encode(path, "UTF-8");
+                isLocal = false;
+            }
+
+            MediaPlayer mp = new MediaPlayer();
+            mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            mp.setAudioStreamType(AudioManager.STREAM_MUSIC);
+            if (audioSessionId != 0) mp.setAudioSessionId(audioSessionId);
+
+            if (url.startsWith("content://")) {
+                mp.setDataSource(getApplicationContext(), Uri.parse(url));
+            } else if (!isLocal) {
+                Map<String, String> headers = new HashMap<>();
+                headers.put("x-secret-key", Config.API_SECRET_KEY);
+                mp.setDataSource(getApplicationContext(), Uri.parse(url), headers);
+            } else {
+                mp.setDataSource(url);
+            }
+
+            mp.setOnPreparedListener(p -> { if (p == nextPlayer) nextPrepared = true; });
+            mp.setOnErrorListener((p, what, extra) -> {
+                if (p == nextPlayer && !crossfading) cancelNext();
+                return true;
+            });
+
+            nextPlayer = mp;
+            nextPrepared = false;
+            setVolumeSafe(mp, 0f);
+            mp.prepareAsync();
+        } catch (Exception e) {
+            cancelNext();
+        }
+    }
+
+    private void startCrossfade(int fadeMs) {
+        crossfading = true;
+        crossfadeMs = fadeMs;
+        crossfadeStartAt = SystemClock.elapsedRealtime();
+        setVolumeSafe(nextPlayer, 0f);
+        nextPlayer.start();
+    }
+
+    private void stepCrossfade() {
+        float t = (SystemClock.elapsedRealtime() - crossfadeStartAt) / (float) crossfadeMs;
+        if (t >= 1f || nextPlayer == null) { finishCrossfade(); return; }
+        double a = t * Math.PI / 2;
+        setVolumeSafe(mediaPlayer, (float) Math.cos(a));
+        setVolumeSafe(nextPlayer, (float) Math.sin(a));
+    }
+
+    private void finishCrossfade() {
+        if (nextPlayer == null) { crossfading = false; return; }
+
+        flushListening(false);
+
+        MediaPlayer old = mediaPlayer;
+        mediaPlayer = nextPlayer;
+        nextPlayer = null;
+        crossfading = false;
+        nextPrepared = false;
+
+        if (nextQueued != null) {
+            queue.remove(nextQueued);
+            currentQueued = nextQueued;
+            notifyQueueChanged();
+        } else {
+            currentQueued = null;
+            currentIndex = nextIndex;
+        }
+        nextQueued = null; nextIndex = -1; nextItem = null;
+
+        setVolumeSafe(mediaPlayer, 1f);
+        attachMainListeners(mediaPlayer);
+        try {
+            old.setOnCompletionListener(null);
+            old.setOnErrorListener(null);
+            old.stop();
+        } catch (Exception ignored) {}
+        try { old.release(); } catch (Exception ignored) {}
+
+        failureCount = 0;
+        startListeningClock();
+        updateNotification();
+        saveState();
+        MusicItem now = getCurrentSong();
+        if (callback != null && now != null) {
+            callback.onSongChanged(now, mediaPlayer.isPlaying());
+            callback.onPlaybackStateChanged(mediaPlayer.isPlaying());
+        }
+    }
+
+    private void cancelNext() {
+        if (nextPlayer != null) {
+            try {
+                nextPlayer.setOnPreparedListener(null);
+                nextPlayer.setOnErrorListener(null);
+                nextPlayer.release();
+            } catch (Exception ignored) {}
+        }
+        nextPlayer = null;
+        nextPrepared = false;
+        nextItem = null; nextQueued = null; nextIndex = -1;
+        if (crossfading) {
+            crossfading = false;
+            setVolumeSafe(mediaPlayer, 1f);
+        }
     }
     private String tr(int resId, Object... args) {
         Context localized = LocaleHelper.onAttach(getApplicationContext());
@@ -262,6 +534,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         showPlaceholderNotification();
 
         initializePlayer();
+        AudioFx.attach(this, audioSessionId);
         initializeMediaSession();
         restoreState();
         recoverPendingListen();
@@ -291,27 +564,32 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         mediaPlayer = new MediaPlayer();
         mediaPlayer.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
         mediaPlayer.setAudioStreamType(AudioManager.STREAM_MUSIC);
+        audioSessionId = mediaPlayer.getAudioSessionId();
+        attachMainListeners(mediaPlayer);
+        crossfadeHandler.post(crossfadeMonitor);
+    }
 
-        mediaPlayer.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-            @Override
-            public void onPrepared(MediaPlayer mp) {
-                failureCount = 0;
-                mp.start();
-                startListeningClock();
+    private void attachMainListeners(MediaPlayer player) {
+        player.setOnPreparedListener(mp -> {
+            failureCount = 0;
+            setVolumeSafe(mp, 1f);
+            mp.start();
+            startListeningClock();
 
-                songStartTime = System.currentTimeMillis();
+            songStartTime = System.currentTimeMillis();
 
-                updateNotification();
-                saveState();
-                MusicItem nowPlaying = getCurrentSong();
-                if (callback != null && nowPlaying != null) {
-                    callback.onSongChanged(nowPlaying, true);
-                    callback.onPlaybackStateChanged(true);
-                }
+            updateNotification();
+            saveState();
+            MusicItem nowPlaying = getCurrentSong();
+            if (callback != null && nowPlaying != null) {
+                callback.onSongChanged(nowPlaying, true);
+                callback.onPlaybackStateChanged(true);
             }
         });
 
-        mediaPlayer.setOnCompletionListener(mp -> {
+        player.setOnCompletionListener(mp -> {
+            if (crossfading) { finishCrossfade(); return; }
+
             int currentPos = 0;
             int songDurationMs = 0;
             try {
@@ -332,6 +610,14 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
             failureCount = 0;
 
+            if (sleepAtEndOfSong) {
+                sleepAtEndOfSong = false;
+                updateNotification();
+                if (callback != null) callback.onPlaybackStateChanged(false);
+                notifySleepTimerChanged();
+                return;
+            }
+
             if (isRepeatOne) {
                 if (currentItem != null) playInternal(currentItem);
                 else playNext();
@@ -340,16 +626,14 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             }
         });
 
-        mediaPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
-            @Override
-            public boolean onError(MediaPlayer mp, int what, int extra) {
-                handlePlaybackError();
-                return true;
-            }
+        player.setOnErrorListener((mp, what, extra) -> {
+            handlePlaybackError();
+            return true;
         });
     }
 
     private void handlePlaybackError() {
+        if (crossfading) { finishCrossfade(); return; }
         stopListeningClock();
         failureCount++;
         if (failureCount < MAX_RETRIES) {
@@ -380,6 +664,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                 super.onSeekTo(pos);
                 if (mediaPlayer != null) {
                     failureCount = 0;
+                    if (crossfading) cancelNext();
                     mediaPlayer.seekTo((int) pos);
                     updateNotification();
                 }
@@ -443,6 +728,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void playUrl(String url, List<MusicItem> list, int index, String username) {
+        cancelNext();
         flushListening(false);
         this.failureCount = 0;
         this.currentQueued = null;
@@ -457,6 +743,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
 
     private void playInternal(MusicItem item) {
+        cancelNext();
         try {
             String urlToPlay = "";
             boolean isLocal = false;
@@ -569,6 +856,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void pauseMusic() {
+        if (crossfading) finishCrossfade();
         if (mediaPlayer != null && mediaPlayer.isPlaying()) {
             mediaPlayer.pause();
             stopListeningClock();
@@ -599,6 +887,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
         if (isShuffle) {
             nextIndex = new java.util.Random().nextInt(playlist.size());
+            if (nextIndex == currentIndex && playlist.size() > 1) nextIndex = (nextIndex + 1) % playlist.size();
 
         } else {
             nextIndex = (currentIndex + 1) % playlist.size();
@@ -617,6 +906,9 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void playPrev() {
+        cancelNext();
+        if (crossfading) { finishCrossfade(); return; }
+        cancelNext();
         flushListening(false);
         failureCount = 0;
         if (currentQueued != null) {
@@ -722,6 +1014,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     public void seekTo(int pos) {
         if (mediaPlayer != null) {
             failureCount = 0;
+            if (crossfading) cancelNext();
             mediaPlayer.seekTo(pos);
         }
     }
@@ -758,7 +1051,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             }
         }
 
-        String artUrl = "";
+        Object artUrl = null;
         File localCover = null;
 
 
@@ -767,7 +1060,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             if (offlineDB != null) {
                 String originalPath = offlineDB.getServerPathForLocalFile(item.getPath());
                 if (originalPath != null) {
-                    try { artUrl = Config.SERVER_URL + "/cover?username=" + currentStreamUser() + "&path=" + URLEncoder.encode(originalPath, "UTF-8"); } catch (Exception e) {}
+                    artUrl = CoverModel.of(currentStreamUser(), originalPath);
                 }
 
                 List<MusicItem> playlists = offlineDB.getOfflinePlaylists();
@@ -786,12 +1079,12 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         } else if (item.getPath().startsWith("content://")) {
             String pl = offlineDB != null ? offlineDB.getPlaylistForLocalSong(item.getPath(), null) : null;
             if (pl != null) {
-                try { artUrl = Config.SERVER_URL + "/cover?username=" + currentUsername + "&path=" + URLEncoder.encode(pl, "UTF-8"); } catch (Exception e) {}
+                artUrl = CoverModel.of(currentUsername, pl);
                 localCover = new File(getDir("offline_music", Context.MODE_PRIVATE),
                         "cover_" + pl.replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg");
             }
         } else {
-            try { artUrl = Config.SERVER_URL + "/cover?username=" + currentStreamUser() + "&path=" + URLEncoder.encode(item.getPath(), "UTF-8"); } catch (Exception e) {}
+            artUrl = CoverModel.of(currentStreamUser(), item.getPath());
         }
 
         final Bitmap defaultIcon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
@@ -881,6 +1174,10 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     @Override public void onDestroy() {
         super.onDestroy();
         flushListening(true);
+        sleepHandler.removeCallbacksAndMessages(null);
+        crossfadeHandler.removeCallbacksAndMessages(null);
+        AudioFx.releaseCurrent();
+        cancelNext();
         try { unregisterReceiver(bluetoothReceiver); } catch (Exception e) {}
 
         saveState();
@@ -936,6 +1233,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private boolean isShuffle = false;
 
     public void toggleShuffle() {
+        if (!crossfading) cancelNext();
         this.isShuffle = !this.isShuffle;
     }
 
