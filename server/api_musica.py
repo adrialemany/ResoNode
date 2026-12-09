@@ -86,6 +86,73 @@ def load_shares():
 def save_shares(shares):
     with open(SHARES_DB_PATH, "w") as f: json.dump(shares, f)
 
+AVATARS_DIR = os.path.join(USERS_DB_PATH, "avatars")
+os.makedirs(AVATARS_DIR, exist_ok=True)
+VALID_LANGUAGES = {"en", "es", "ca"}
+MAX_AVATAR_BYTES = 5 * 1024 * 1024
+
+def user_txt(safe_user):
+    return os.path.join(USERS_DB_PATH, f"{safe_user}.txt")
+
+def settings_path(safe_user):
+    return os.path.join(USERS_DB_PATH, f"{safe_user}_settings.json")
+
+def avatar_path(safe_user):
+    return os.path.join(AVATARS_DIR, f"{safe_user}.jpg")
+
+def avatar_version(safe_user):
+    """Marca de versión de la foto (milisegundos de la última modificación). 0 = sin foto."""
+    p = avatar_path(safe_user)
+    return int(os.path.getmtime(p) * 1000) if os.path.isfile(p) else 0
+
+def load_user_settings(safe_user):
+    p = settings_path(safe_user)
+    if not os.path.exists(p): return {}
+    try:
+        with open(p, "r") as f: return json.load(f)
+    except Exception:
+        return {}
+
+def save_user_settings(safe_user, data):
+    p = settings_path(safe_user)
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f: json.dump(data, f)
+    os.replace(tmp, p)  # escritura atómica: nunca queda un JSON a medias
+
+def read_wrapped_mode(safe_user):
+    """'PUBLIC', 'PRIVATE', 'DISABLED', o None si el usuario nunca lo ha configurado."""
+    path = user_txt(safe_user)
+    if not os.path.exists(path): return None
+    mode = None
+    with open(path, "r") as f:
+        for line in f.read().splitlines():
+            if line.startswith("Wrapped:"):
+                mode = line.split(":", 1)[1].strip()
+    return mode
+
+def account_active(safe_user):
+    """La cuenta existe si tiene su carpeta en el servidor y su archivo en users_db."""
+    return bool(safe_user) and os.path.isdir(os.path.join(BASE_DIR, safe_user)) \
+        and os.path.exists(user_txt(safe_user))
+
+ORDER_FILE = ".order.json"
+
+def load_playlist_order(folder):
+    """Lista de claves en el orden elegido por el usuario. [] si no hay orden guardado."""
+    p = os.path.join(folder, ORDER_FILE)
+    if not os.path.isfile(p): return []
+    try:
+        with open(p, "r") as f: data = json.load(f)
+        return [x for x in data if isinstance(x, str)] if isinstance(data, list) else []
+    except Exception:
+        return []
+
+def save_playlist_order(folder, order):
+    p = os.path.join(folder, ORDER_FILE)
+    tmp = p + ".tmp"
+    with open(tmp, "w") as f: json.dump(order, f)
+    os.replace(tmp, p)
+
 # --- 🛡️ MIDDLEWARE ---
 
 @app.middleware("http")
@@ -216,6 +283,10 @@ class WrappedConfig(BaseModel):
     enabled: bool
     is_public: bool
 
+class UserSettingsUpdate(BaseModel):
+    username: str
+    language: Optional[str] = None
+
 class ShareCreate(BaseModel):
     username: str
     path: str
@@ -224,6 +295,10 @@ class ShareImport(BaseModel):
     token: str
     target_username: str
 
+class ReorderPlaylist(BaseModel):
+    username: str
+    playlist_path: str
+    order: List[str]
 
 # --- AUTHENTICATION ENDPOINTS ---
 
@@ -409,19 +484,21 @@ def add_from_vault(data: AddFromVault):
                 src = os.path.join(full_src, f)
                 dst = os.path.join(dest_dir, f"{get_next_prefix(dest_dir)}_{f}")
                 if not os.path.exists(dst): 
-                    try: os.symlink(src, dst); count += 1
+                    try: os.symlink(os.path.realpath(src), dst); count += 1
                     except: pass
         else:
             if os.path.exists(full_src):
                 dst = os.path.join(dest_dir, f"{get_next_prefix(dest_dir)}_{os.path.basename(full_src)}")
                 if not os.path.exists(dst): 
-                    try: os.symlink(full_src, dst); count += 1
+                    try: os.symlink(os.path.realpath(full_src), dst); count += 1
                     except: pass
     return {"success": True, "added": count}
 
 @app.get("/browse")
 def browse(username: str, folder: str = ""):
     safe_user = secure_path(username)
+    if not account_active(safe_user):
+        return JSONResponse({"error": "account_deleted"}, 410)
     folder = folder.replace("\\", "/") 
     if has_traversal(folder): return JSONResponse({"error": "Ruta inválida"}, 403)
     
@@ -467,8 +544,13 @@ def browse(username: str, folder: str = ""):
                     pass
                 items.append({"name": name, "type": "file", "path": path_rel, "artist": detected_artist})
 
-        items.sort(key=lambda x: (x["type"] != "folder", x["name"].lower()))
-        return {"current_path": current_rel, "items": items, "is_vault": is_vault}
+                items.sort(key=lambda x: (x["type"] != "folder", x["name"].lower()))
+        order = [] if is_vault else load_playlist_order(target)
+        if order:
+            pos = {k: i for i, k in enumerate(order)}
+            # sort() es estable: lo que no esté en el orden (canciones nuevas) queda al final, por nombre
+            items.sort(key=lambda x: (x["type"] != "folder", pos.get(x["name"], len(pos))))
+        return {"current_path": current_rel, "items": items, "is_vault": is_vault, "order": order}
     except Exception as e: return JSONResponse({"error": str(e)}, 500)
 
 @app.post("/playlist/create")
@@ -489,7 +571,7 @@ def add_s(data: AddSongs):
         if os.path.isfile(src_path) and src_path.lower().endswith(".mp3"):
             prefix = get_next_prefix(pl_path); dst = os.path.join(pl_path, f"{prefix}_{os.path.basename(src_path)}")
             if not os.path.exists(dst): 
-                try: os.symlink(src_path, dst); c += 1
+                try: os.symlink(os.path.realpath(src_path), dst); c += 1
                 except: pass
     for s in data.songs:
         if has_traversal(s): continue
@@ -512,7 +594,8 @@ def add_s(data: AddSongs):
 def stream(request: Request, username: str, path: str):
     if has_traversal(path): return JSONResponse({"error": "Hack detected"}, 403)
     safe_user = secure_path(username)
-    
+    if not account_active(safe_user):
+        return JSONResponse({"error": "account_deleted"}, 410)
     p_general = os.path.join(BASE_DIR, path)
     p_user = os.path.join(BASE_DIR, safe_user, path)
     p_vault = os.path.join(VAULT_DIR, path)
@@ -645,6 +728,8 @@ def get_cover(username: str, path: str):
     path = unquote(path).lstrip('/')
     if "../" in path: return JSONResponse({"error": "Hack detected"}, 403)
     safe_user = secure_path(username)
+    if not account_active(safe_user):
+        return JSONResponse({"error": "account_deleted"}, 410)
     if path.startswith("General"): target = os.path.join(BASE_DIR, path)
     elif os.path.exists(os.path.join(BASE_DIR, safe_user, path)): target = os.path.join(BASE_DIR, safe_user, path)
     else: target = os.path.join(VAULT_DIR, path)
@@ -739,12 +824,7 @@ def sync_stats(data: SyncStats):
     safe_user = secure_path(data.username)
     user_file = os.path.join(USERS_DB_PATH, f"{safe_user}.txt")
     
-    # First check if Wrapped is enabled
-    is_enabled = False
-    if os.path.exists(user_file):
-        with open(user_file, 'r') as f:
-            if "Wrapped: DISABLED" not in f.read():
-                is_enabled = True # Default or if it's Public/Private
+    is_enabled = read_wrapped_mode(safe_user) in ("PUBLIC", "PRIVATE")
     
     if not is_enabled:
         return {"status": "ignored", "msg": "Wrapped is disabled"}
@@ -859,9 +939,9 @@ def get_community_stats(period: str = "week"):
                 
                 community.append({
                     "username": username,
-                    "minutes": int(total_sec / 60)
+                    "minutes": int(total_sec / 60),
+                    "avatar_v": avatar_version(username)
                 })
-
         # Sort by who has listened to the most music
         community.sort(key=lambda x: x["minutes"], reverse=True)
         return {"users": community}
@@ -956,11 +1036,14 @@ def share_redirect(request: Request, token: str):
     owner = share_info["owner"]
     path = share_info["path"]
 
-    # Extract the name of the playlist or song (e.g.: "Rock Classics")
     item_name = os.path.basename(path)
+    is_song = item_name.lower().endswith(".mp3")
+    if is_song:
+        item_name = re.sub(r"(?i)\.mp3$", "", item_name)
+        item_name = re.sub(r"^(\d+[\s_\-]*)+", "", item_name).strip()
     if not item_name:
         item_name = "Playlist Compartida"
-
+    share_desc = "T'han compartit esta cançó" if is_song else "T'han compartit esta llista de reproducció"
     # Build the base public URL (detecting Cloudflare or proxies)
     scheme = request.headers.get("x-forwarded-proto", "http")
     host = request.headers.get("x-forwarded-host", request.headers.get("host", "localhost:5000"))
@@ -982,7 +1065,7 @@ def share_redirect(request: Request, token: str):
 
         <!-- Open Graph tags for Telegram, WhatsApp, Discord... -->
         <meta property="og:title" content="{item_name}">
-        <meta property="og:description" content="T'han compartit esta llista de reproducció. Fes clic per obrir-la a ResoNode!">
+        <meta property="og:description" content="{share_desc}. Fes clic per obrir-la a ResoNode!">
         <meta property="og:image" content="{cover_url}">
         <meta property="og:url" content="{share_url}">
         <meta property="og:type" content="music.playlist">
@@ -1100,9 +1183,75 @@ def share_import_items(data: ShareImportItems):
 
     return {"success": count > 0, "added": count, "skipped": len(skipped)}
 
+@app.get("/user/settings")
+def get_user_settings(username: str):
+    safe_user = secure_path(username)
+    if not safe_user or not os.path.exists(user_txt(safe_user)):
+        return JSONResponse({"error": "User not found"}, 404)
+    settings = load_user_settings(safe_user)
+    mode = read_wrapped_mode(safe_user)
+    return {
+        "language": settings.get("language"),
+        "wrapped_configured": mode is not None,
+        "wrapped_enabled": mode in ("PUBLIC", "PRIVATE"),
+        "wrapped_public": mode == "PUBLIC",
+        "avatar_v": avatar_version(safe_user),
+    }
+
+@app.post("/user/settings")
+def update_user_settings(data: UserSettingsUpdate):
+    safe_user = secure_path(data.username)
+    if not safe_user or not os.path.exists(user_txt(safe_user)):
+        return JSONResponse({"error": "User not found"}, 404)
+    settings = load_user_settings(safe_user)
+    if data.language is not None:
+        if data.language not in VALID_LANGUAGES:
+            return JSONResponse({"error": "Idioma no válido"}, 400)
+        settings["language"] = data.language
+    save_user_settings(safe_user, settings)
+    return {"status": "updated"}
+
+@app.post("/user/avatar")
+async def upload_avatar(username: str = Form(...), file: UploadFile = File(...)):
+    safe_user = secure_path(username)
+    if not safe_user or not os.path.exists(user_txt(safe_user)):
+        return JSONResponse({"error": "User not found"}, 404)
+    data = await file.read()
+    if not data or len(data) > MAX_AVATAR_BYTES:
+        return JSONResponse({"error": "Imagen vacía o demasiado grande"}, 400)
+    final_path = avatar_path(safe_user)
+    tmp_path = final_path + ".tmp"
+    with open(tmp_path, "wb") as f: f.write(data)
+    os.replace(tmp_path, final_path)
+    return {"status": "ok", "avatar_v": avatar_version(safe_user)}
+
+@app.get("/user/avatar")
+def get_avatar(username: str, viewer: str = ""):
+    owner = secure_path(username)
+    who = secure_path(viewer)
+    # La foto de otro usuario solo se ve si su Wrapped es público
+    if who != owner and read_wrapped_mode(owner) != "PUBLIC":
+        return JSONResponse({"error": "Perfil privado"}, 403)
+    p = avatar_path(owner)
+    if not os.path.isfile(p):
+        return JSONResponse({"error": "Sin foto"}, 404)
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+@app.post("/playlist/reorder")
+def reorder_playlist(data: ReorderPlaylist):
+    safe_user = secure_path(data.username)
+    # Solo playlists propias: nada de General ni rutas raras
+    if not safe_user or has_traversal(data.playlist_path) or data.playlist_path.startswith("General"):
+        return JSONResponse({"error": "No permitido"}, 403)
+    target = os.path.join(BASE_DIR, safe_user, data.playlist_path)
+    if not os.path.isdir(target):
+        return JSONResponse({"error": "Playlist no existe"}, 404)
+    order = [k for k in data.order if isinstance(k, str) and len(k) < 2048][:5000]
+    save_playlist_order(target, order)
+    return {"success": True}
+
 if __name__ == "__main__":
     import uvicorn
     # 🔥 LISTEN ON ALL IPS 🔥
     print(f"🔥 INICIANDO SERVIDOR EN PUERTO {SERVER_PORT} 🔥")
     uvicorn.run(app, host="0.0.0.0", port=SERVER_PORT)
-

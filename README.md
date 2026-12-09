@@ -92,11 +92,13 @@ An integrated, privacy-focused analytics engine designed to track listening habi
         ```
 
 3.  **Run the Server:**
-    Execute the main API script. It will automatically start the background URL updater.
+    Start the Cloudflare tunnel first, saving its output to `cf_music.log` (the URL updater reads the tunnel address from that file). Use the same port as `PORT` in `server_config.py`. Then start the API, which will automatically update your Gist with the new URL.
     ```bash
     cd server
+    cloudflared tunnel --url http://localhost:5000 > cf_music.log 2>&1 &
     python api_musica.py
     ```
+    The tunnel address changes every time `cloudflared` restarts; the app finds the new one automatically through the Gist.
 
 ### User Management
 For security reasons, user registration is strictly tied to server-side directory allocation. Before a user can create an account and log in via the Android app, the administrator must manually create a dedicated folder for them in the server's root directory (e.g., `mkdir Alemany`). 
