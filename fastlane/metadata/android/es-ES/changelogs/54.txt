@@ -1,0 +1,7 @@
+• Las playlists y las portadas cargan al instante al abrir la app
+• Corregido que una canción a veces sonara dos veces seguidas con el fundido o el aleatorio
+• Fundido entre canciones (0–12 s)
+• Ecualizador integrado con preajustes, refuerzo de graves y normalización del volumen
+• Temporizador de apagado
+• Si la instalas desde F-Droid, las actualizaciones llegan por F-Droid
+• Barra de desplazamiento en las playlists para moverte rápido por las listas largas

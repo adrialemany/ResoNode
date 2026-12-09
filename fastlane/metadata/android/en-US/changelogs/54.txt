@@ -1,0 +1,7 @@
+• Playlists and covers now load instantly when opening the app
+• Fixed a song sometimes playing twice in a row with crossfade or shuffle
+• Crossfade between songs (0–12 s)
+• Built-in equalizer with presets, bass boost and volume normalization
+• Sleep timer
+• When installed from F-Droid, updates are handled by F-Droid
+• Scroll bar inside playlists to move quickly through long lists
