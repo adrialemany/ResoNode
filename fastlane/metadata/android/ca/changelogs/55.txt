@@ -1,0 +1,7 @@
+• Les llistes i les portades es carreguen a l'instant
+• Fos entre cançons, equalitzador integrat i temporitzador
+• Barra de desplaçament a les llistes
+• Els codis d'invitació poden portar directament l'adreça del servidor, sense GitHub
+• Corregit que una cançó de vegades sonara dues vegades seguides
+• Corregit el reproductor en obrir una cançó des de l'explorador de fitxers
+• Eliminats permisos d'emmagatzematge innecessaris

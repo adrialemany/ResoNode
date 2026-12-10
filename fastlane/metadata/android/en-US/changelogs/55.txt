@@ -1,0 +1,7 @@
+• Playlists and covers load instantly
+• Crossfade, built-in equalizer and sleep timer
+• Scroll bar inside playlists
+• Invitation codes can point directly to a server address, without GitHub
+• Fixed songs sometimes playing twice in a row
+• Fixed the player when opening a song from a file manager
+• Removed unneeded storage permissions

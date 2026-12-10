@@ -1,0 +1,7 @@
+• Las playlists y las portadas cargan al instante
+• Fundido entre canciones, ecualizador integrado y temporizador
+• Barra de desplazamiento en las playlists
+• Los códigos de invitación pueden llevar directamente la dirección del servidor, sin GitHub
+• Corregido que una canción a veces sonara dos veces seguidas
+• Corregido el reproductor al abrir una canción desde el explorador de archivos
+• Eliminados permisos de almacenamiento innecesarios
