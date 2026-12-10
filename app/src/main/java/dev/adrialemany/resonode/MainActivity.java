@@ -2401,8 +2401,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                     musicService.playUrl(data.toString(), temp, 0, session.getUsername());
 
                     if (playerRoot != null && !isPlayerExpanded) {
-                        fullSet.applyTo(playerRoot);
                         isPlayerExpanded = true;
+                        applyPlayerState(true, true);
                     }
                 }
             }

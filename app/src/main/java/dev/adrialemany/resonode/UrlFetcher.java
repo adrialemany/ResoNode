@@ -76,6 +76,17 @@ public class UrlFetcher {
                 return;
             }
 
+            String directUrl = directServerUrl(invitationCode);
+            if (directUrl != null) {
+                if (isServerAlive(directUrl)) {
+                    saveFoundUrl(directUrl, invitationCode);
+                    callback.onUrlFound(directUrl);
+                } else {
+                    callback.onError(new Exception("Server not reachable"));
+                }
+                return;
+            }
+
             String known = Config.SERVER_URL;
             if ((known == null || known.isEmpty()) && prefs != null) known = prefs.getString(KEY_LAST_URL, "");
             String knownCode = prefs != null ? prefs.getString(KEY_LAST_CODE, null) : null;
@@ -122,6 +133,20 @@ public class UrlFetcher {
         String[] parts = decoded.split("\\|");
         if (parts.length != 2) throw new Exception("Format de Codi d'Invitació invàlid");
         Config.API_SECRET_KEY = parts[1].trim();
+    }
+
+    private static String directServerUrl(String invitationCode) {
+        try {
+            String decoded = new String(Base64.decode(invitationCode.trim(), Base64.DEFAULT), "UTF-8");
+            String[] parts = decoded.split("\\|");
+            if (parts.length != 2) return null;
+            String first = parts[0].trim();
+            if (first.startsWith("http://") || first.startsWith("https://")) {
+                while (first.endsWith("/")) first = first.substring(0, first.length() - 1);
+                return first;
+            }
+        } catch (Exception ignored) {}
+        return null;
     }
 
     private static boolean isServerAlive(String baseUrl) {

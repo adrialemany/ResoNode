@@ -10,8 +10,8 @@ android {
         applicationId = "dev.adrialemany.resonode"
         minSdk = 19
         targetSdk = 34
-        versionCode = 54
-        versionName = "5.4"
+        versionCode = 55
+        versionName = "5.5"
 
         multiDexEnabled = true
         vectorDrawables.useSupportLibrary = true
@@ -28,6 +28,11 @@ android {
 
     buildFeatures {
         viewBinding = true
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {

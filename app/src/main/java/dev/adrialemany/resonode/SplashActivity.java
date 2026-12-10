@@ -107,6 +107,7 @@ public class SplashActivity extends AppCompatActivity {
             if (getIntent() != null && getIntent().getData() != null) {
                 intent.setAction(getIntent().getAction());
                 intent.setData(getIntent().getData());
+                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             }
 
             startActivity(intent);

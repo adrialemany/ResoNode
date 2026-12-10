@@ -107,7 +107,10 @@ If this physical folder does not exist, the API will automatically reject any re
 
 ### Invitation Code
 
-The Android app connects to your server using an **invitation code**, which bundles your Gist ID and your `API_SECRET_KEY`. The app uses them to find your server's current URL and to decrypt it.
+The Android app connects to your server using an **invitation code**, which bundles your `API_SECRET_KEY` with one of these:
+
+* **Your Gist ID** (default): for servers whose address changes, such as Cloudflare quick tunnels. The app reads the current address from your encrypted Gist.
+* **A fixed server address** (e.g. `https://music.example.com` or `http://192.168.1.10:5000`): for servers with a stable address (own domain, named tunnel, fixed IP or local network). The app connects directly and **GitHub is not used at all**. You can set it as `PUBLIC_URL` in `server_config.py` so the script offers it by default.
 
 To generate it, fill in `GIST_ID` and `API_SECRET_KEY` in `server/server_config.py` and run:
 

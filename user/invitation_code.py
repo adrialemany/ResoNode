@@ -1,11 +1,18 @@
 """
 Generates the invitation code that users enter in the ResoNode app.
 
-The code is Base64("GIST_ID|API_SECRET_KEY"). The app uses the Gist ID to find
-your server's current URL and the secret key to decrypt it and talk to the API.
+Two types of code:
+  [1] GitHub Gist  -> Base64("GIST_ID|API_SECRET_KEY")
+      For servers whose address changes (e.g. Cloudflare quick tunnels).
+      The app reads the current address from your encrypted Gist.
+  [2] Fixed address -> Base64("https://your-server|API_SECRET_KEY")
+      For servers with a stable address (own domain, named tunnel, fixed IP,
+      local network). The app connects directly; GitHub is not used at all.
+
 Anyone with this code can reach your server: share it only with trusted users.
 """
 import base64
+import getpass
 import os
 import sys
 
@@ -17,23 +24,55 @@ sys.path.append(server_dir)
 try:
     import server_config
 except ImportError:
-    print("❌ CRITICAL ERROR: 'server_config.py' not found in the 'server' folder.")
-    sys.exit(1)
-
-gist_id = str(getattr(server_config, "GIST_ID", "")).strip()
-secret = str(getattr(server_config, "API_SECRET_KEY", "")).strip()
+    server_config = None
+    print("⚠️  'server_config.py' not found in the 'server' folder. Values will be asked manually.")
 
 PLACEHOLDERS = {"", "put_your_gist_id_here", "put_your_secret_key_here", "YOUR_GIST_ID_HERE"}
-if gist_id in PLACEHOLDERS or secret in PLACEHOLDERS:
-    print("❌ Fill in GIST_ID and API_SECRET_KEY in server/server_config.py first.")
-    sys.exit(1)
 
-if "|" in gist_id or "|" in secret:
-    print("❌ GIST_ID and API_SECRET_KEY cannot contain the '|' character.")
-    sys.exit(1)
 
-code = base64.b64encode(f"{gist_id}|{secret}".encode("utf-8")).decode("ascii")
+def config_value(name):
+    value = str(getattr(server_config, name, "") if server_config else "").strip()
+    return "" if value in PLACEHOLDERS else value
 
-print("✅ Invitation code:\n")
-print(code)
-print("\n⚠️  Anyone with this code can access your server. Share it only with trusted users.")
+
+def encode(first, secret):
+    if "|" in first or "|" in secret:
+        print("❌ The address/Gist ID and the secret key cannot contain the '|' character.")
+        sys.exit(1)
+    return base64.b64encode(f"{first}|{secret}".encode("utf-8")).decode("ascii")
+
+
+def main():
+    print("\n🔑 --- RESONODE INVITATION CODE --- 🔑\n")
+    print("Invitation code type:")
+    print("  [1] GitHub Gist (server address changes, e.g. Cloudflare quick tunnel)")
+    print("  [2] Fixed server address (no GitHub needed)")
+    mode = input(" > ").strip()
+
+    secret = config_value("API_SECRET_KEY") or getpass.getpass("API_SECRET_KEY (hidden): ").strip()
+    if not secret:
+        print("❌ API_SECRET_KEY is required.")
+        sys.exit(1)
+
+    if mode == "2":
+        default_url = config_value("PUBLIC_URL").rstrip("/")
+        prompt = f"Server address [{default_url}]: " if default_url else "Server address (e.g. https://music.example.com): "
+        url = (input(prompt).strip() or default_url).rstrip("/")
+        if not (url.startswith("http://") or url.startswith("https://")):
+            print("❌ The address must start with http:// or https://")
+            sys.exit(1)
+        code = encode(url, secret)
+    else:
+        gist_id = config_value("GIST_ID") or input("GIST_ID: ").strip()
+        if not gist_id:
+            print("❌ GIST_ID is required for this type of code.")
+            sys.exit(1)
+        code = encode(gist_id, secret)
+
+    print("\n✅ Invitation code:\n")
+    print(code)
+    print("\n⚠️  Anyone with this code can access your server. Share it only with trusted users.")
+
+
+if __name__ == "__main__":
+    main()
