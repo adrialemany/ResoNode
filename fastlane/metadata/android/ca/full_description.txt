@@ -1,7 +1,7 @@
 ResoNode és un reproductor per a la teua pròpia biblioteca de música. Guarda els teus MP3 al teu ordinador amb el servidor gratuït de ResoNode i escolta'ls des de qualsevol lloc, sense subscripcions, sense anuncis i sense rastreig. També la pots fer servir sense servidor, com a reproductor local de la música del teu mòbil.
 
 <b>Dues maneres de fer-la servir</b>
-• <b>Amb el teu propi servidor:</b> escolta la teua biblioteca des de casa. El servidor funciona en qualsevol PC (Python/FastAPI) i s'hi accedeix mitjançant un túnel de Cloudflare, així que no necessites IP fixa, obrir ports ni VPN. L'app troba el teu servidor automàticament a través d'un Gist de GitHub xifrat. Per a unir-te a un servidor necessites un codi d'invitació del seu administrador.
+• <b>Amb el teu propi servidor:</b> escolta la teua biblioteca des de casa. El servidor funciona en qualsevol PC (Python/FastAPI) i l'app es connecta a l'adreça que tinga. Si a casa no tens IP fixa, el servidor pot usar de manera opcional un túnel (com el de Cloudflare) i publicar la seua adreça actual en un Gist de GitHub xifrat, sense obrir ports ni usar una VPN. Per a unir-te a un servidor necessites un codi d'invitació del seu administrador.
 • <b>Mode local:</b> sense compte i sense servidor. Crea llistes amb les cançons guardades al teu mòbil.
 
 <b>Funcions</b>
@@ -22,7 +22,7 @@ ResoNode és un reproductor per a la teua pròpia biblioteca de música. Guarda 
 • Funciona en Android 4.4 o superior
 
 <b>Privacitat</b>
-ResoNode no té anuncis, analítiques ni rastrejadors. L'app només es comunica amb el servidor al qual et connectes i amb GitHub (per a trobar l'adreça actual d'eixe servidor). El teu servidor rep el teu nom d'usuari i contrasenya, el model del teu mòbil, la teua foto de perfil i el teu idioma (que se sincronitzen entre els teus dispositius), i el teu historial d'escolta només si actives Wrapped.
+ResoNode no té anuncis, analítiques ni rastrejadors. L'app només es comunica amb el servidor al qual et connectes i, només si el seu administrador usa eixa opció, amb GitHub (per a trobar l'adreça actual d'eixe servidor). El teu servidor rep el teu nom d'usuari i contrasenya, el model del teu mòbil, la teua foto de perfil i el teu idioma (que se sincronitzen entre els teus dispositius), i el teu historial d'escolta només si actives Wrapped.
 
 <b>Cal tindre en compte</b>
 • El mode servidor necessita un servidor de ResoNode. Les instruccions per a muntar-lo estan al repositori de GitHub.

@@ -1,7 +1,7 @@
 ResoNode es un reproductor para tu propia biblioteca de música. Guarda tus MP3 en tu ordenador con el servidor gratuito de ResoNode y escúchalos desde cualquier sitio, sin suscripciones, sin anuncios y sin rastreo. También puedes usarlo sin servidor, como reproductor local de la música de tu móvil.
 
 <b>Dos formas de usarlo</b>
-• <b>Con tu propio servidor:</b> escucha tu biblioteca desde casa. El servidor funciona en cualquier PC (Python/FastAPI) y se accede a él mediante un túnel de Cloudflare, así que no necesitas IP fija, abrir puertos ni VPN. La app encuentra tu servidor automáticamente a través de un Gist de GitHub cifrado. Para unirte a un servidor necesitas un código de invitación de su administrador.
+• <b>Con tu propio servidor:</b> escucha tu biblioteca desde casa. El servidor funciona en cualquier PC (Python/FastAPI) y la app se conecta a la dirección que tenga. Si en casa no tienes IP fija, el servidor puede usar de forma opcional un túnel (como el de Cloudflare) y publicar su dirección actual en un Gist de GitHub cifrado, sin abrir puertos ni usar una VPN. Para unirte a un servidor necesitas un código de invitación de su administrador.
 • <b>Modo local:</b> sin cuenta y sin servidor. Crea playlists con las canciones guardadas en tu móvil.
 
 <b>Funciones</b>
@@ -22,7 +22,7 @@ ResoNode es un reproductor para tu propia biblioteca de música. Guarda tus MP3 
 • Funciona en Android 4.4 o superior
 
 <b>Privacidad</b>
-ResoNode no tiene anuncios, analíticas ni rastreadores. La app solo se comunica con el servidor al que te conectas y con GitHub (para encontrar la dirección actual de ese servidor). Tu servidor recibe tu nombre de usuario y contraseña, el modelo de tu móvil, tu foto de perfil y tu idioma (que se sincronizan entre tus dispositivos), y tu historial de escucha solo si activas Wrapped.
+ResoNode no tiene anuncios, analíticas ni rastreadores. La app solo se comunica con el servidor al que te conectas y, solo si su administrador usa esa opción, con GitHub (para encontrar la dirección actual de ese servidor). Tu servidor recibe tu nombre de usuario y contraseña, el modelo de tu móvil, tu foto de perfil y tu idioma (que se sincronizan entre tus dispositivos), y tu historial de escucha solo si activas Wrapped.
 
 <b>A tener en cuenta</b>
 • El modo servidor necesita un servidor de ResoNode. Las instrucciones para montarlo están en el repositorio de GitHub.

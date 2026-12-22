@@ -1,7 +1,7 @@
 ResoNode is a music player for your own library. Host your MP3s on your own computer with the free ResoNode server and listen to them anywhere, with no subscriptions, no ads and no tracking. You can also use it without any server as a local player for the music on your device.
 
 <b>Two ways to use it</b>
-• <b>With your own server:</b> stream your library from home. The server runs on any PC (Python/FastAPI) and is reachable through a Cloudflare Tunnel, so you don't need a static IP, port forwarding or a VPN. The app finds your server automatically through an encrypted GitHub Gist. To join a server you need an invitation code from its administrator.
+• <b>With your own server:</b> stream your library from home. The server runs on any PC (Python/FastAPI) and the app connects to whatever address it has. If your home has no static IP, the server can optionally use a tunnel (such as Cloudflare) and publish its current address in an encrypted GitHub Gist, with no port forwarding or VPN. To join a server you need an invitation code from its administrator.
 • <b>Local mode:</b> no account and no server. Create playlists with songs stored on your phone.
 
 <b>Features</b>
@@ -22,7 +22,7 @@ ResoNode is a music player for your own library. Host your MP3s on your own comp
 • Works on Android 4.4 and newer
 
 <b>Privacy</b>
-ResoNode contains no ads, analytics or trackers. The app only talks to the server you connect to and to GitHub (to find that server's current address). Your server receives your username and password, your device model, your profile picture and language setting (synced between your devices), and your listening history only if you turn Wrapped on.
+ResoNode contains no ads, analytics or trackers. The app only talks to the server you connect to and, only if its administrator uses that option, to GitHub (to find that server's current address). Your server receives your username and password, your device model, your profile picture and language setting (synced between your devices), and your listening history only if you turn Wrapped on.
 
 <b>Good to know</b>
 • Server mode needs a ResoNode server. Setup instructions are in the GitHub repository.
