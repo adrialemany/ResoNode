@@ -262,6 +262,12 @@ public class OfflineDB extends SQLiteOpenHelper {
         db.close();
     }
 
+    public void deleteUnsyncedPlays() {
+        SQLiteDatabase db = this.getWritableDatabase();
+        db.delete(TABLE_HISTORY, KEY_SYNCED + " = 0", null);
+        db.close();
+    }
+
     public JSONObject getLocalStats(String period) {
         long now = System.currentTimeMillis() / 1000;
         long limit = 0;

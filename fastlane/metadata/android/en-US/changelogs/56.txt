@@ -1,0 +1,9 @@
+• Adding shared songs and playlists to your own works again
+• Wrapped no longer crashes in local mode
+• Listening history is only stored if statistics are turned on
+• Changing the language no longer leaves local mode
+• Audio files opened from other apps play in local mode
+• Songs resume where you left off after reopening the app
+• The player stops if you close the app while paused
+• Close button is back on Android 13+
+• App data is no longer included in Google backups

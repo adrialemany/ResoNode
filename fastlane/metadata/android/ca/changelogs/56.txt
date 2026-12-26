@@ -1,0 +1,9 @@
+• Torna a funcionar afegir cançons i playlists compartides a les teues
+• Wrapped ja no es tanca en mode local
+• L'historial només es guarda si actives les estadístiques
+• Canviar l'idioma ja no et trau del mode local
+• Els àudios oberts des d'altres apps sonen en mode local
+• En reobrir l'app, la cançó continua per on anaves
+• El reproductor s'apaga si tanques l'app en pausa
+• Torna el botó Tancar en Android 13+
+• Les dades ja no van a la còpia de Google

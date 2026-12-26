@@ -147,6 +147,7 @@ public class WrappedActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
+        if (!hasServer()) return true;
         MenuItem item = menu.add(Menu.NONE, 1, Menu.NONE, getString(R.string.menu_community));
         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS | MenuItem.SHOW_AS_ACTION_WITH_TEXT);
         item.setIcon(android.R.drawable.ic_menu_myplaces);
@@ -250,6 +251,11 @@ public class WrappedActivity extends AppCompatActivity {
         });
     }
 
+    private boolean hasServer() {
+        return !AppPrefs.isLocalMode(this)
+                && Config.SERVER_URL != null && !Config.SERVER_URL.isEmpty();
+    }
+
     private void loadStats() {
         pbLoading.setVisibility(View.VISIBLE);
         tvNoData.setVisibility(View.GONE);
@@ -260,6 +266,11 @@ public class WrappedActivity extends AppCompatActivity {
             pbLoading.setVisibility(View.GONE);
             tvNoData.setText(getString(R.string.msg_offline_cant_view_others));
             tvNoData.setVisibility(View.VISIBLE);
+            return;
+        }
+
+        if (!hasServer()) {
+            loadLocalDataFallback();
             return;
         }
 

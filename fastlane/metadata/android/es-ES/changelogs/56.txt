@@ -1,0 +1,9 @@
+• Vuelve a funcionar añadir canciones y playlists compartidas a las tuyas
+• Wrapped ya no se cierra en modo local
+• El historial solo se guarda si activas las estadísticas
+• Cambiar el idioma ya no te saca del modo local
+• Los audios abiertos desde otras apps suenan en modo local
+• Al reabrir la app, la canción sigue por donde ibas
+• El reproductor se apaga si cierras la app en pausa
+• Vuelve el botón Cerrar en Android 13+
+• Los datos ya no van a la copia de Google

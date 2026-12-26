@@ -419,7 +419,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        isLocalMode = getIntent().getBooleanExtra("LOCAL_MODE", false);
+        isLocalMode = getIntent().getBooleanExtra("LOCAL_MODE", false) || AppPrefs.isLocalMode(this);
 
         if (isLocalMode) {
             session = new SessionManager(this);
@@ -441,6 +441,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
             offlineDB = new OfflineDB(this);
             loadOfflineContent("");
+            pendingIntentToHandle = getIntent();
             return;
         }
 
@@ -845,6 +846,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         updatePlayIcons(isPlaying);
 
+        String coverOwner = musicService != null ? musicService.currentStreamUser() : null;
+        if (coverOwner == null || coverOwner.isEmpty()) coverOwner = session.getUsername();
+
         Object urlToTry = null;
         File localBackup = null;
 
@@ -869,7 +873,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             if (offlineDB != null) {
                 String originalPath = offlineDB.getServerPathForLocalFile(song.getPath());
                 if (originalPath != null) {
-                    urlToTry = CoverModel.of(isSharedPreview ? sharedOwner : session.getUsername(), originalPath);
+                    urlToTry = CoverModel.of(coverOwner, originalPath);
                 }
 
                 List<MusicItem> playlists = offlineDB.getOfflinePlaylists();
@@ -888,7 +892,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 }
             }
         } else {
-            urlToTry = CoverModel.of(isSharedPreview ? sharedOwner : session.getUsername(), song.getPath());
+            urlToTry = CoverModel.of(coverOwner, song.getPath());
         }
 
         if (ivCover != null) {
@@ -1116,7 +1120,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 for (MusicItem m : source) {
                     if (!m.isFolder()) toAdd.add(m);
                 }
-                if (!toAdd.isEmpty()) showAddToPlaylistDialog(toAdd);
+                if (!toAdd.isEmpty()) showAddToPlaylistDialogForShared(toAdd);
             } else if (!selected.isEmpty()) {
                 showAddToPlaylistDialog(selected);
             }
@@ -1158,7 +1162,9 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         }
 
         if (isSharedPreview && hasSongs) {
-            tvToolbarAction.setText(getString(R.string.toolbar_add_all));
+            tvToolbarAction.setText(musicList.size() == 1
+                    ? getString(R.string.toolbar_add_count, 1)
+                    : getString(R.string.toolbar_add_all));
             tvToolbarAction.setVisibility(View.VISIBLE);
         } else if (adapter == null || adapter.getSelectedItems().isEmpty()) {
             tvToolbarAction.setVisibility(View.GONE);
@@ -1954,6 +1960,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     }
 
     private void checkForUpdates() {
+        if (installedFromStore()) return;
         executor.execute(new Runnable() {
             @Override public void run() {
                 try {
@@ -2688,6 +2695,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                             adapter.setCoverUsername(owner);
                             adapter.setMode(PlaylistAdapter.MODE_SHARED);
                             updateTitleAndFab(getString(R.string.title_shared), false);
+                            refreshSharedAddAllButton();
 
                             currentSongIndex = 0;
                             playServiceStream(item);

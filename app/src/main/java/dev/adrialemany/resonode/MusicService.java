@@ -96,6 +96,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         resetListeningClock();
         clearPendingListen();
         if (song == null || seconds <= 0) return;
+        if (!new SessionManager(this).isWrappedEnabled()) return;
 
         final String name = song.getName();
         final String artist = song.getArtist();
@@ -110,6 +111,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private void savePendingListen() {
         MusicItem song = getCurrentSong();
         if (song == null || listenedMs <= 0) return;
+        if (!new SessionManager(this).isWrappedEnabled()) return;
         getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
                 .putString("pending_listen_name", song.getName())
                 .putString("pending_listen_artist", song.getArtist())
@@ -131,6 +133,10 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         final String name = p.getString("pending_listen_name", null);
         final String artist = p.getString("pending_listen_artist", "");
         clearPendingListen();
+        if (!new SessionManager(this).isWrappedEnabled()) {
+            executor.execute(() -> new OfflineDB(getApplicationContext()).deleteUnsyncedPlays());
+            return;
+        }
         if (name == null || ms < 1000) return;
         executor.execute(() -> {
             OfflineDB db = new OfflineDB(getApplicationContext());
@@ -139,6 +145,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
     private String currentUsername = "";
     private boolean resumeOnFocusGain = false;
+    private int resumePosition = -1;
 
     private int failureCount = 0;
     private static final int MAX_RETRIES = 3;
@@ -199,7 +206,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         saveState();
     }
 
-    private String currentStreamUser() {
+    public String currentStreamUser() {
         return (currentQueued != null && currentQueued.username != null) ? currentQueued.username : currentUsername;
     }
 
@@ -573,6 +580,8 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         player.setOnPreparedListener(mp -> {
             failureCount = 0;
             setVolumeSafe(mp, 1f);
+            if (resumePosition > 0 && resumePosition < mp.getDuration() - 5000) mp.seekTo(resumePosition);
+            resumePosition = -1;
             mp.start();
             startListeningClock();
 
@@ -660,6 +669,11 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             @Override public void onPause() { super.onPause(); pauseMusic(); }
             @Override public void onSkipToNext() { super.onSkipToNext(); playNextByUser(); }
             @Override public void onSkipToPrevious() { super.onSkipToPrevious(); playPrev(); }
+            @Override public void onCustomAction(String action, android.os.Bundle extras) {
+                if ("ACTION_CLOSE".equals(action)) {
+                    startService(new Intent(MusicService.this, MusicService.class).setAction("ACTION_CLOSE"));
+                }
+            }
             @Override public void onSeekTo(long pos) {
                 super.onSeekTo(pos);
                 if (mediaPlayer != null) {
@@ -718,6 +732,10 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             else if ("ACTION_PLAY_PAUSE".equals(intent.getAction())) {
                 if (isPlaying()) pauseMusic(); else resumeMusic();
             } else if ("ACTION_CLOSE".equals(intent.getAction())) {
+                if (isPlaying() && currentQueued == null) {
+                    getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit()
+                            .putInt("last_position", mediaPlayer.getCurrentPosition()).commit();
+                }
                 flushListening(true);
                 stopForeground(true);
                 stopSelf();
@@ -728,6 +746,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void playUrl(String url, List<MusicItem> list, int index, String username) {
+        resumePosition = -1;
         cancelNext();
         flushListening(false);
         this.failureCount = 0;
@@ -845,6 +864,10 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void resumeMusic() {
+        if (resumePosition >= 0 && getCurrentSong() != null) {
+            playInternal(getCurrentSong());
+            return;
+        }
         if (mediaPlayer != null && !mediaPlayer.isPlaying()) {
             if (audioManager.requestAudioFocus(this, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
                 mediaPlayer.start();
@@ -873,6 +896,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void playNext() {
+        resumePosition = -1;
         flushListening(false);
         if (!queue.isEmpty()) {
             currentQueued = queue.remove(0);
@@ -906,6 +930,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public void playPrev() {
+        resumePosition = -1;
         cancelNext();
         if (crossfading) { finishCrossfade(); return; }
         cancelNext();
@@ -933,7 +958,9 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private void saveState() {
         if (playlist.isEmpty() || currentIndex == -1) return;
         final int saveIndex = currentIndex;
-        final int savePos = (mediaPlayer != null) ? mediaPlayer.getCurrentPosition() : 0;
+        final int savePos = currentQueued != null ? 0
+                : resumePosition >= 0 ? resumePosition
+                : (mediaPlayer != null) ? mediaPlayer.getCurrentPosition() : 0;
         final String saveUser = currentUsername;
         final List<MusicItem> saveList = new ArrayList<>(playlist);
         final List<QueuedSong> saveQueue = new ArrayList<>(queue);
@@ -991,6 +1018,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                 }
                 currentIndex = prefs.getInt("last_index", 0);
                 currentUsername = prefs.getString("last_username", "");
+                resumePosition = playlist.isEmpty() ? -1 : prefs.getInt("last_position", 0);
             } catch (Exception e) {}
         }
         String queueJson = prefs.getString("last_queue", null);
@@ -1109,7 +1137,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     private void renderNotification(MusicItem item, Bitmap largeIcon) {
-        if (item == null) return;
+        if (item == null || mediaPlayer == null) return;
 
         String cleanTitle = item.getName()
                 .replace(".mp3", "").replace(".MP3", "")
@@ -1147,6 +1175,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         mediaSession.setPlaybackState(new PlaybackStateCompat.Builder()
                 .setState(mediaPlayer.isPlaying() ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, mediaPlayer.getCurrentPosition(), 1f)
                 .setActions(PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_PLAY_PAUSE | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS)
+                .addCustomAction("ACTION_CLOSE", tr(R.string.notif_action_close), android.R.drawable.ic_menu_close_clear_cancel)
                 .build());
 
         NotificationCompat.Builder notification = new NotificationCompat.Builder(this, CHANNEL_ID)
@@ -1171,6 +1200,15 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
     @Nullable @Override public IBinder onBind(Intent intent) { return binder; }
 
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        super.onTaskRemoved(rootIntent);
+        if (!isPlaying()) {
+            stopForeground(true);
+            stopSelf();
+        }
+    }
+
     @Override public void onDestroy() {
         super.onDestroy();
         flushListening(true);
@@ -1187,6 +1225,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     public static void syncHistory(Context context) {
+        if (AppPrefs.isLocalMode(context)) return;
         final OfflineDB db = new OfflineDB(context);
         final List<JSONObject> unsynced = db.getUnsyncedPlays();
         if (unsynced.isEmpty()) return;
