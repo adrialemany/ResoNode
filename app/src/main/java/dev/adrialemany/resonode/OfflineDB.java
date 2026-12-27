@@ -200,6 +200,18 @@ public class OfflineDB extends SQLiteOpenHelper {
         } catch (Exception e) { e.printStackTrace(); }
     }
 
+    public String getLocalFileForServerPath(String serverPath) {
+        SQLiteDatabase db = this.getReadableDatabase();
+        String filePath = null;
+        try {
+            Cursor cursor = db.query(TABLE_SONGS, new String[]{KEY_FILE_PATH},
+                    KEY_SERVER_PATH + "=?", new String[]{serverPath}, null, null, null);
+            if (cursor.moveToFirst()) filePath = cursor.getString(0);
+            cursor.close();
+        } catch (Exception e) {}
+        return filePath;
+    }
+
     public String getServerPathForLocalFile(String localPath) {
         SQLiteDatabase db = this.getReadableDatabase();
         String serverPath = null;

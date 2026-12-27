@@ -149,6 +149,9 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
     private int failureCount = 0;
     private static final int MAX_RETRIES = 3;
+    private int failedSongs = 0;
+    private boolean gaveUp = false;
+    private static final int MAX_FAILED_SONGS = 3;
 
     private OnSongChangedListener callback;
 
@@ -579,6 +582,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     private void attachMainListeners(MediaPlayer player) {
         player.setOnPreparedListener(mp -> {
             failureCount = 0;
+            failedSongs = 0;
             setVolumeSafe(mp, 1f);
             if (resumePosition > 0 && resumePosition < mp.getDuration() - 5000) mp.seekTo(resumePosition);
             resumePosition = -1;
@@ -642,6 +646,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     }
 
     private void handlePlaybackError() {
+        if (gaveUp) return;
         if (crossfading) { finishCrossfade(); return; }
         stopListeningClock();
         failureCount++;
@@ -652,6 +657,11 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
             }, 1500);
         } else {
             failureCount = 0;
+            failedSongs++;
+            if (failedSongs >= MAX_FAILED_SONGS) {
+                giveUpPlayback(R.string.error_play_failed);
+                return;
+            }
             new Handler(Looper.getMainLooper()).post(() -> {
                 Toast.makeText(getApplicationContext(), tr(R.string.error_play_failed), Toast.LENGTH_SHORT).show();
                 playNext();
@@ -675,6 +685,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                 }
             }
             @Override public void onSeekTo(long pos) {
+                if (resumePosition >= 0) { resumePosition = (int) pos; return; }
                 super.onSeekTo(pos);
                 if (mediaPlayer != null) {
                     failureCount = 0;
@@ -762,6 +773,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
 
 
     private void playInternal(MusicItem item) {
+        gaveUp = false;
         cancelNext();
         try {
             String urlToPlay = "";
@@ -778,8 +790,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                         urlToPlay = localPath;
                         isLocal = true;
                     } else {
-                        Toast.makeText(getApplicationContext(), tr(R.string.toast_not_available_offline), Toast.LENGTH_SHORT).show();
-                        handlePlaybackError();
+                        playNextDownloaded();
                         return;
                     }
                 } else {
@@ -794,17 +805,59 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         }
     }
 
+    private void playNextDownloaded() {
+        currentQueued = null;
+        for (int i = 1; i < playlist.size(); i++) {
+            int index = (currentIndex + i) % playlist.size();
+            MusicItem candidate = playlist.get(index);
+            if (candidate.isFolder()) continue;
+
+            String path = candidate.getPath();
+            boolean available = path.startsWith("/") || path.startsWith("content://");
+            if (!available) {
+                String local = offlineDB.getLocalFileForServerPath(path);
+                available = local != null && new File(local).exists();
+            }
+            if (available) {
+                currentIndex = index;
+                playInternal(candidate);
+                return;
+            }
+        }
+        giveUpPlayback(R.string.toast_not_available_offline);
+    }
+
+    private void giveUpPlayback(int messageResId) {
+        gaveUp = true;
+        stopListeningClock();
+        try {
+            mediaPlayer.setOnErrorListener((mp, what, extra) -> true);
+            mediaPlayer.reset();
+        } catch (Exception ignored) {}
+        failureCount = 0;
+        failedSongs = 0;
+        resumePosition = 0;
+        Toast.makeText(getApplicationContext(), tr(messageResId), Toast.LENGTH_SHORT).show();
+        updateNotification();
+        MusicItem song = getCurrentSong();
+        if (callback != null && song != null) callback.onSongChanged(song, false);
+        if (callback != null) callback.onPlaybackStateChanged(false);
+    }
 
     private String findLocalPath(MusicItem item) {
         if (offlineDB == null) return null;
         try {
+            String exact = offlineDB.getLocalFileForServerPath(item.getPath());
+            if (exact != null && new File(exact).exists()) return exact;
 
             List<MusicItem> playlists = offlineDB.getOfflinePlaylists();
             for (MusicItem pl : playlists) {
                 List<MusicItem> songs = offlineDB.getSongsInPlaylist(pl.getName());
                 for (MusicItem s : songs) {
 
-                    if (s.getPath().equals(item.getPath()) || s.getName().equals(item.getName())) {
+                    boolean sameArtist = item.getArtist() != null && !item.getArtist().isEmpty()
+                            && item.getArtist().equals(s.getArtist());
+                    if (s.getName().equals(item.getName()) && sameArtist) {
                         File f = new File(s.getPath());
                         if (f.exists()) return s.getPath();
                     }
@@ -1040,6 +1093,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
     public int getCurrentPosition() { return mediaPlayer != null ? mediaPlayer.getCurrentPosition() : 0; }
     public int getDuration() { return mediaPlayer != null ? mediaPlayer.getDuration() : 0; }
     public void seekTo(int pos) {
+        if (resumePosition >= 0) { resumePosition = pos; return; }
         if (mediaPlayer != null) {
             failureCount = 0;
             if (crossfading) cancelNext();
@@ -1095,7 +1149,7 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
                 for(MusicItem pl : playlists) {
                     List<MusicItem> songs = offlineDB.getSongsInPlaylist(pl.getName());
                     for(MusicItem s : songs) {
-                        if(s.getPath().equals(item.getPath()) || s.getName().equals(item.getName())) {
+                        if (s.getPath().equals(item.getPath())) {
                             File dir = getDir("offline_music", Context.MODE_PRIVATE);
                             localCover = new File(dir, "cover_" + pl.getName().replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg");
                             break;

@@ -67,7 +67,18 @@ public class UrlFetcher {
         void onError(Exception e);
     }
 
-    public static void fetchLatestUrl(String invitationCode, UrlCallback callback) {
+    public static void fetchLatestUrl(String invitationCode, UrlCallback originalCallback) {
+        final AtomicBoolean answered = new AtomicBoolean(false);
+        final UrlCallback callback = new UrlCallback() {
+            @Override public void onUrlFound(String url) {
+                if (answered.compareAndSet(false, true)) originalCallback.onUrlFound(url);
+            }
+            @Override public void onError(Exception e) {
+                if (answered.compareAndSet(false, true)) originalCallback.onError(e);
+            }
+        };
+        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                () -> callback.onError(new Exception("Search timeout")), HARD_WATCHDOG_MS);
         new Thread(() -> {
             try {
                 applySecretKey(invitationCode);
@@ -260,7 +271,8 @@ public class UrlFetcher {
                 }
 
             } catch (Exception e) {
-                if (retriesLeft > 0 && !(e instanceof NoRetryException)) {
+                boolean hasNetwork = appContext == null || NetworkReceiver.isConnected(appContext);
+                if (retriesLeft > 0 && hasNetwork && !(e instanceof NoRetryException)) {
                     try { Thread.sleep(RETRY_DELAY_MS); } catch (InterruptedException ignored) {}
 
                     watchdog.interrupt();

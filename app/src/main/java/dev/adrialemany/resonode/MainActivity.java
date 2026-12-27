@@ -1666,7 +1666,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         if (networkReceiver == null) {
             networkReceiver = new NetworkReceiver(this::handleNetworkChange);
-            registerReceiver(networkReceiver, new android.content.IntentFilter(android.net.ConnectivityManager.CONNECTIVITY_ACTION));
+            networkReceiver.start(this);
         }
 
         if (NetworkReceiver.isConnected(this) && (isConfirmedOffline || needsUrlRefresh || musicList.isEmpty())) {
@@ -1679,7 +1679,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     protected void onPause() {
         super.onPause();
         try {
-            if (networkReceiver != null) unregisterReceiver(networkReceiver);
+            if (networkReceiver != null) networkReceiver.stop(this);
         } catch (Exception e) {}
         networkReceiver = null;
     }
@@ -2189,7 +2189,10 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         }
                         @Override
                         public void onError(Exception e) {
-                            runOnUiThread(() -> refreshCurrentContent());
+                            runOnUiThread(() -> {
+                                isConfirmedOffline = true;
+                                showOfflineNow();
+                            });
                         }
                     });
                 } else {
@@ -2199,7 +2202,21 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         } else {
             tvStatus.setText(getString(R.string.status_offline_mode));
             tvStatus.setVisibility(View.VISIBLE);
+            mainHandler.postDelayed(() -> {
+                if (needsUrlRefresh || NetworkReceiver.isConnected(MainActivity.this)) return;
+                showOfflineNow();
+            }, 1500);
         }
+    }
+
+    private void showOfflineNow() {
+        isRetryingConnection = false;
+        if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
+        if (isFinishing() || isSharedPreview) return;
+
+        boolean downloaded = !currentPath.isEmpty()
+                && !offlineDB.getSongsInPlaylist(currentPath).isEmpty();
+        loadOfflineContent(downloaded ? currentPath : "");
     }
     private void refreshCurrentContent() {
         needsUrlRefresh = false;
