@@ -1591,7 +1591,34 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
         });
     }
 
+    private void confirmLogout() {
+        if (isLocalMode) { logoutUser(); return; }
+        new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.menu_logout))
+                .setMessage(getString(R.string.msg_logout_confirm))
+                .setPositiveButton(getString(R.string.menu_logout), (dialog, which) -> {
+                    downloadExecutor.shutdownNow();
+                    logoutUser();
+                    deleteAccountData();
+                })
+                .setNegativeButton(getString(R.string.btn_cancel), null)
+                .show();
+    }
+
+    private void deleteAccountData() {
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            client.dispatcher().cancelAll();
+            try { downloadExecutor.awaitTermination(5, TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+
+            new OfflineDB(app).deleteAccountData();
+            File[] files = app.getDir("offline_music", Context.MODE_PRIVATE).listFiles();
+            if (files != null) for (File f : files) f.delete();
+        }).start();
+    }
+
     private void logoutUser() {
+        if (isBound && musicService != null) musicService.stopAndForget();
         AppPrefs.setLocalMode(this, false);
         SettingsSync.clearLocalProfile(this);
         session.logoutUser();
@@ -1639,7 +1666,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             overridePendingTransition(R.anim.slide_up_enter, R.anim.hold);
         }
-        else if(i.getItemId()==R.id.nav_logout) logoutUser();
+        else if(i.getItemId()==R.id.nav_logout) confirmLogout();
         drawerLayout.closeDrawer(GravityCompat.START);
         return true;
     }

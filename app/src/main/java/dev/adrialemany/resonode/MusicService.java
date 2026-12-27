@@ -827,6 +827,27 @@ public class MusicService extends Service implements AudioManager.OnAudioFocusCh
         giveUpPlayback(R.string.toast_not_available_offline);
     }
 
+    public void stopAndForget() {
+        gaveUp = true;
+        cancelSleepTimerInternal();
+        cancelNext();
+        stopListeningClock();
+        resetListeningClock();
+        try {
+            mediaPlayer.setOnErrorListener((mp, what, extra) -> true);
+            mediaPlayer.reset();
+        } catch (Exception ignored) {}
+        playlist.clear();
+        queue.clear();
+        currentQueued = null;
+        currentIndex = -1;
+        resumePosition = -1;
+        audioManager.abandonAudioFocus(this);
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE).edit().clear().commit();
+        stopForeground(true);
+        stopSelf();
+    }
+
     private void giveUpPlayback(int messageResId) {
         gaveUp = true;
         stopListeningClock();

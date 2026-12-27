@@ -212,6 +212,12 @@ public class OfflineDB extends SQLiteOpenHelper {
         return filePath;
     }
 
+    public void deleteAccountData() {
+        SQLiteDatabase db = this.getWritableDatabase();
+        db.delete(TABLE_SONGS, KEY_FILE_PATH + " NOT LIKE 'content://%'", null);
+        db.delete(TABLE_HISTORY, null, null);
+    }
+
     public String getServerPathForLocalFile(String localPath) {
         SQLiteDatabase db = this.getReadableDatabase();
         String serverPath = null;

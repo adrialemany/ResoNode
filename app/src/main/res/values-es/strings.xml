@@ -339,4 +339,6 @@
     <string name="eq_normalize_hint">Iguala el volumen entre canciones fuertes y suaves</string>
     <string name="eq_reset">RESTABLECER</string>
     <string name="eq_unsupported">Este dispositivo no admite el ecualizador</string>
+    <string name="msg_logout_confirm">Se parará la música y se borrará de este dispositivo todo lo que hayas descargado del servidor. Las canciones que añadiste desde el móvil se conservan.</string>
+
 </resources>

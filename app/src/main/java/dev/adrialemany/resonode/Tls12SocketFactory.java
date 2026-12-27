@@ -55,19 +55,24 @@ public class Tls12SocketFactory extends SSLSocketFactory {
     public static okhttp3.OkHttpClient.Builder enableTls12OnPreLollipop(okhttp3.OkHttpClient.Builder client) {
         if (Build.VERSION.SDK_INT >= 16 && Build.VERSION.SDK_INT < 22) {
             try {
+                javax.net.ssl.X509TrustManager trustManager = systemTrustManager();
                 javax.net.ssl.SSLContext sc = javax.net.ssl.SSLContext.getInstance("TLSv1.2");
-                sc.init(null, null, null);
-                client.sslSocketFactory(new Tls12SocketFactory(sc.getSocketFactory()), new CustomTrustManager());
+                sc.init(null, new javax.net.ssl.TrustManager[]{trustManager}, null);
+                client.sslSocketFactory(new Tls12SocketFactory(sc.getSocketFactory()), trustManager);
             } catch (Exception exc) {
             }
         }
         return client;
     }
 
-    
-    public static class CustomTrustManager implements javax.net.ssl.X509TrustManager {
-        public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String authType) {}
-        public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String authType) {}
-        public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[]{}; }
+
+    private static javax.net.ssl.X509TrustManager systemTrustManager() throws Exception {
+        javax.net.ssl.TrustManagerFactory factory = javax.net.ssl.TrustManagerFactory.getInstance(
+                javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
+        factory.init((java.security.KeyStore) null);
+        for (javax.net.ssl.TrustManager tm : factory.getTrustManagers()) {
+            if (tm instanceof javax.net.ssl.X509TrustManager) return (javax.net.ssl.X509TrustManager) tm;
+        }
+        throw new java.security.KeyManagementException("No system trust manager");
     }
 }

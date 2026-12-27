@@ -343,4 +343,5 @@
     <string name="eq_hz" translatable="false">%1$d Hz</string>
     <string name="eq_khz" translatable="false">%1$.1f kHz</string>
     <string name="eq_percent" translatable="false">%1$d %%</string>
+    <string name="msg_logout_confirm">The music will stop and everything you downloaded from the server will be deleted from this device. Songs you added from your phone will stay.</string>
 </resources>

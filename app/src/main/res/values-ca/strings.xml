@@ -339,4 +339,5 @@
     <string name="eq_normalize_hint">Iguala el volum entre cançons fortes i suaus</string>
     <string name="eq_reset">RESTABLIR</string>
     <string name="eq_unsupported">Aquest dispositiu no admet l\'equalitzador</string>
+    <string name="msg_logout_confirm">Es pararà la música i s\'esborrarà d\'este dispositiu tot el que hages descarregat del servidor. Les cançons que vas afegir des del mòbil es conserven.</string>
 </resources>
