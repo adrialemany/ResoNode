@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <meta property="og:title" content="ResoNode">
+    <title>ResoNode</title>
+    <style>
+        body { background: #121212; color: #fff; font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 20vh 24px 0; }
+        h1 { color: #1DB954; }
+        p { color: #aaa; line-height: 1.5; }
+        #open { display: inline-block; margin: 24px 0; padding: 16px 32px; border-radius: 32px; background: #1DB954; color: #000; font-weight: bold; text-decoration: none; }
+        #open[hidden] { display: none; }
+    </style>
+</head>
+<body>
+    <h1>ResoNode</h1>
+    <p id="message"></p>
+    <a id="open" hidden></a>
+    <p id="help"></p>
+
+    <script>
+        var texts = {
+            en: { message: "Someone shared music with you.", open: "Open in ResoNode", help: "You need the ResoNode app and an account on the same server.", invalid: "This link is not valid." },
+            es: { message: "Han compartido música contigo.", open: "Abrir en ResoNode", help: "Necesitas la app ResoNode y una cuenta en el mismo servidor.", invalid: "Este enlace no es válido." },
+            ca: { message: "Han compartit música amb tu.", open: "Obrir en ResoNode", help: "Necessites l'app ResoNode i un compte en el mateix servidor.", invalid: "Este enllaç no és vàlid." }
+        };
+        var lang = (navigator.language || "en").slice(0, 2).toLowerCase();
+        if (!texts[lang]) lang = "en";
+        var t = texts[lang];
+        document.documentElement.lang = lang;
+
+        // The token goes after "#", so the browser never sends it to GitHub.
+        function show() {
+            var match = /^#token=([A-Za-z0-9-]{1,64})$/.exec(location.hash);
+            var button = document.getElementById("open");
+            button.hidden = !match;
+            document.getElementById("message").textContent = match ? t.message : t.invalid;
+            document.getElementById("help").textContent = match ? t.help : "";
+            if (match) {
+                button.textContent = t.open;
+                button.href = "resonode://share?token=" + match[1];
+            }
+        }
+        window.addEventListener("hashchange", show);
+        show();
+    </script>
+</body>
+</html>
