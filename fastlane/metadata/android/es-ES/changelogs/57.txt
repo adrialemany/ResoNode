@@ -1,0 +1,7 @@
+• Las descargas ya no se pisan. Si una canción era incorrecta, borra esa descarga y vuelve a bajarla
+• Navega y escucha mientras se descarga una playlist
+• El modo offline entra en segundos
+• Con un código de dirección directa, tu servidor de casa funciona sin internet
+• Los enlaces compartidos abren la app directamente
+• Cerrar sesión para la música y borra las descargas
+• Sin conexión, salta a las canciones descargadas

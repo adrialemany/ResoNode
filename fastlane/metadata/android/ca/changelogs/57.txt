@@ -1,0 +1,7 @@
+• Les descàrregues ja no es xafen. Si una cançó era incorrecta, esborra eixa descàrrega i torna a baixar-la
+• Navega i escolta mentre es descarrega una playlist
+• El mode offline entra en segons
+• Amb un codi d'adreça directa, el teu servidor de casa funciona sense internet
+• Els enllaços compartits obrin l'app directament
+• Tancar sessió para la música i esborra les descàrregues
+• Sense connexió, salta a les cançons descarregades

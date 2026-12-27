@@ -1,0 +1,7 @@
+• Downloads no longer overwrite each other. If a song was wrong, delete that download and get it again
+• Browse and play while a playlist downloads
+• Offline mode starts within seconds
+• With a direct address code, your home server works without internet
+• Shared links open the app directly
+• Logging out stops the music and deletes downloads
+• Without connection, playback skips to downloaded songs
