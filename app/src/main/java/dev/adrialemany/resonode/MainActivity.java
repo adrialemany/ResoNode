@@ -498,7 +498,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         offlineDB = new OfflineDB(this);
 
-        checkAndRequestAppLinks();
         SharedPreferences prefs = getSharedPreferences("ResoNodePrefs", MODE_PRIVATE);
         if (Config.SERVER_URL == null || Config.SERVER_URL.isEmpty()) {
             Config.SERVER_URL = prefs.getString("last_server_url", "");
@@ -1310,7 +1309,8 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         Response resFile = client.newCall(reqFile).execute();
 
                         if (resFile.isSuccessful()) {
-                            String safeFileName = name.replaceAll("[^a-zA-Z0-9.-]", "_");
+                            String safeFileName = java.util.UUID.nameUUIDFromBytes(
+                                    (username + "|" + serverPath).getBytes("UTF-8")) + ".mp3";
                             File localFile = new File(privateDir, safeFileName);
                             FileOutputStream fos = new FileOutputStream(localFile);
                             fos.write(resFile.body().bytes());
@@ -2132,7 +2132,10 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                     public void onClick(DialogInterface dialog, int which) {
                         List<String> files = offlineDB.getPlaylistFilePaths(item.getName());
 
+                        offlineDB.deletePlaylist(item.getName());
+
                         for (String path : files) {
+                            if (offlineDB.getServerPathForLocalFile(path) != null) continue;
                             File f = new File(path);
                             if (f.exists()) f.delete();
                         }
@@ -2141,8 +2144,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         String safeCoverName = "cover_" + item.getName().replaceAll("[^a-zA-Z0-9.-]", "_") + ".jpg";
                         File cover = new File(privateDir, safeCoverName);
                         if (cover.exists()) cover.delete();
-
-                        offlineDB.deletePlaylist(item.getName());
 
                         Toast.makeText(MainActivity.this, getString(R.string.toast_downloads_deleted), Toast.LENGTH_SHORT).show();
                         adapter.notifyDataSetChanged();
@@ -2388,10 +2389,14 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
             Uri data = pendingIntentToHandle.getData();
             if (data != null) {
 
-                if ( (("http".equals(data.getScheme()) || "https".equals(data.getScheme())) && "resonode.app".equals(data.getHost())) ||
-                        ("resonode".equals(data.getScheme()) && "share".equals(data.getHost())) ) {
+                boolean fromButton = "resonode".equals(data.getScheme()) && "share".equals(data.getHost());
+                boolean fromWebLink = "https".equals(data.getScheme()) && "adrialemany.github.io".equals(data.getHost());
 
-                    final String token = data.getQueryParameter("token");
+                if (fromButton || fromWebLink) {
+
+                    String fragment = data.getFragment();
+                    final String token = fromButton ? data.getQueryParameter("token")
+                            : (fragment != null && fragment.startsWith("token=") ? fragment.substring(6) : null);
                     if (token != null && !token.isEmpty()) {
                         resolveSharedToken(token);
                     }
@@ -2635,7 +2640,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                         String resStr = response.body().string();
                         JSONObject resJson = new JSONObject(resStr);
                         final String token = resJson.getString("token");
-                        final String shareLink = "http://resonode.app/share?token=" + token;
+                        final String shareLink = "https://adrialemany.github.io/ResoNode/share/#token=" + token;
 
                         mainHandler.post(new Runnable() {
                             @Override
@@ -2791,61 +2796,6 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
                 mainHandler.post(() -> Toast.makeText(MainActivity.this, getString(R.string.error_network), Toast.LENGTH_SHORT).show());
             }
         });
-    }
-
-    private void checkAndRequestAppLinks() {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-            try {
-                android.content.SharedPreferences prefs = getSharedPreferences("ResoNodePrefs", MODE_PRIVATE);
-                boolean ignoreAppLinks = prefs.getBoolean("ignore_app_links", false);
-                if (ignoreAppLinks) return;
-
-                android.content.pm.verify.domain.DomainVerificationManager manager =
-                        getSystemService(android.content.pm.verify.domain.DomainVerificationManager.class);
-
-                if (manager != null) {
-                    android.content.pm.verify.domain.DomainVerificationUserState userState =
-                            manager.getDomainVerificationUserState(getPackageName());
-
-                    boolean isVerified = false;
-                    java.util.Map<String, Integer> hostMap = userState.getHostToStateMap();
-
-                    String domain = "resonode.app";
-
-                    if (hostMap.containsKey(domain)) {
-                        int state = hostMap.get(domain);
-
-                        isVerified = (state == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_VERIFIED ||
-                                state == android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_SELECTED);
-                    }
-
-                    if (!isVerified) {
-                        new AlertDialog.Builder(this)
-                                .setTitle(getString(R.string.title_enable_direct_links))
-                                .setMessage(getString(R.string.msg_enable_direct_links, domain))
-                                .setCancelable(false)
-                                .setPositiveButton(getString(R.string.btn_configure_now), new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        Intent intent = new Intent(android.provider.Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS);
-                                        intent.setData(Uri.parse("package:" + getPackageName()));
-                                        startActivity(intent);
-                                    }
-                                })
-                                .setNegativeButton(getString(R.string.btn_ignore_forever), new DialogInterface.OnClickListener() {
-                                    @Override
-                                    public void onClick(DialogInterface dialog, int which) {
-                                        prefs.edit().putBoolean("ignore_app_links", true).apply();
-                                    }
-                                })
-                                .setNeutralButton(getString(R.string.btn_later), null)
-                                .show();
-                    }
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
     }
 
     private String currentOwnerUsername() {

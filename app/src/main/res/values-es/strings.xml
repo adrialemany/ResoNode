@@ -131,12 +131,6 @@
     <string name="toast_press_uninstall_button">Pulsa el botón \'Desinstalar\' en la pantalla que se ha abierto.</string>
     <string name="toast_uninstaller_error">Error: No se ha podido abrir el desinstalador.</string>
 
-    <string name="title_enable_direct_links">Activar Enlaces Directos</string>
-    <string name="msg_enable_direct_links">Para que los enlaces de Telegram o WhatsApp abran directamente la playlist en ResoNode, necesitas dar permiso a la aplicación.\n\nEn la siguiente pantalla, pulsa \'Añadir un enlace\' y marca \'%1$s\'.</string>
-    <string name="btn_configure_now">CONFIGURAR AHORA</string>
-    <string name="btn_ignore_forever">IGNORAR PARA SIEMPRE</string>
-    <string name="btn_later">MÁS TARDE</string>
-
     <string name="error_connection_generic">Error de conexión</string>
 
     <string name="toast_generating_link">Generando enlace…</string>

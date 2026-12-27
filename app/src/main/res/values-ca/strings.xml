@@ -131,12 +131,6 @@
     <string name="toast_press_uninstall_button">Prem el botó \'Desinstal·lar\' en la pantalla que s\'ha obert.</string>
     <string name="toast_uninstaller_error">Error: No s\'ha pogut obrir el desinstal·lador.</string>
 
-    <string name="title_enable_direct_links">Activar Enllaços Directes</string>
-    <string name="msg_enable_direct_links">Per a que els enllaços de Telegram o WhatsApp òbriguen directament la playlist en ResoNode, necessites donar permís a l\'aplicació.\n\nA la següent pantalla, prem \'Afig un enllaç\' i marca \'%1$s\'.</string>
-    <string name="btn_configure_now">CONFIGURAR ARA</string>
-    <string name="btn_ignore_forever">IGNORAR PER SEMPRE</string>
-    <string name="btn_later">MÉS TARD</string>
-
     <string name="error_connection_generic">Error de connexió</string>
 
     <string name="toast_generating_link">Generant enllaç...</string>

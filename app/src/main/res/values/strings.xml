@@ -131,12 +131,6 @@
     <string name="toast_press_uninstall_button">Press the \'Uninstall\' button on the screen that opened.</string>
     <string name="toast_uninstaller_error">Error: Could not open the uninstaller.</string>
 
-    <string name="title_enable_direct_links">Enable Direct Links</string>
-    <string name="msg_enable_direct_links">So that Telegram or WhatsApp links open directly in ResoNode, the app needs permission.\n\nOn the next screen, tap \'Add a link\' and check \'%1$s\'.</string>
-    <string name="btn_configure_now">CONFIGURE NOW</string>
-    <string name="btn_ignore_forever">IGNORE FOREVER</string>
-    <string name="btn_later">LATER</string>
-
     <string name="error_connection_generic">Connection error</string>
 
     <string name="toast_generating_link">Generating link…</string>

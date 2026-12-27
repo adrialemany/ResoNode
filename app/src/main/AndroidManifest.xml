@@ -65,8 +65,14 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="http" android:host="resonode.app" android:pathPrefix="/share" />
-                <data android:scheme="https" android:host="resonode.app" android:pathPrefix="/share" />
+                <data android:scheme="resonode" android:host="share" />
+            </intent-filter>
+
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="adrialemany.github.io" android:pathPrefix="/ResoNode/share" />
             </intent-filter>
         </activity>
 
