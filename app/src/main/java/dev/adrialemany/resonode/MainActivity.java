@@ -143,6 +143,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
     private Handler seekBarHandler = new Handler();
 
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService downloadExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private Handler retryHandler = new Handler(Looper.getMainLooper());
     private Runnable retryRunnable;
@@ -1245,7 +1246,7 @@ public class MainActivity extends AppCompatActivity implements NavigationView.On
 
         notificationManager.notify(notificationId, builder.build());
 
-        executor.execute(new Runnable() {
+        downloadExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 try {

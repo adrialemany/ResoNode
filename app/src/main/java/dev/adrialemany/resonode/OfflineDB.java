@@ -83,7 +83,6 @@ public class OfflineDB extends SQLiteOpenHelper {
     public void removeLocalSong(String songPath, String playlistName) {
         android.database.sqlite.SQLiteDatabase db = this.getWritableDatabase();
         db.delete(TABLE_SONGS, KEY_SERVER_PATH + " = ? AND " + KEY_PLAYLIST + " = ?", new String[]{songPath, playlistName});
-        db.close();
     }
 
     @Override
@@ -103,7 +102,6 @@ public class OfflineDB extends SQLiteOpenHelper {
         values.put(KEY_FILE_PATH, filePath);
         values.put(KEY_ARTIST, artist);
         db.insert(TABLE_SONGS, null, values);
-        db.close();
     }
 
     public List<MusicItem> getOfflinePlaylists() {
@@ -199,7 +197,6 @@ public class OfflineDB extends SQLiteOpenHelper {
             db.delete(TABLE_SONGS, KEY_PLAYLIST + " = ?", new String[]{playlistName});
             ensurePlaylistsTable(db);
             db.delete(TABLE_PLAYLISTS, KEY_NAME + " = ?", new String[]{playlistName});
-            db.close();
         } catch (Exception e) { e.printStackTrace(); }
     }
 
