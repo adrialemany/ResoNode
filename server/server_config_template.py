@@ -14,3 +14,7 @@ GIST_ID = "put_your_gist_id_here"
 
 # Port where the API will run locally
 PORT = 5000
+
+# Optional: only accept these countries through the Cloudflare tunnel.
+# Two-letter codes, e.g. ["ES", "KR"]. Empty = no filter. The local network is always allowed.
+ALLOWED_COUNTRIES = []

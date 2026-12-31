@@ -17,6 +17,8 @@ import subprocess
 import asyncio
 import uuid
 import json
+import hmac
+import ipaddress
 
 # --- ⚙️ SERVER CONFIGURATION ---
 try:
@@ -27,6 +29,7 @@ except ImportError:
 API_SECRET_KEY = getattr(server_config, 'API_SECRET_KEY', "")
 ADMIN_SECRET_KEY = getattr(server_config, 'ADMIN_SECRET_KEY', "")
 SERVER_PORT = getattr(server_config, 'PORT', 5000)
+ALLOWED_COUNTRIES = {c.upper() for c in getattr(server_config, 'ALLOWED_COUNTRIES', [])}
 
 _PLACEHOLDERS = {"", "put_your_secret_key_here", "put_your_admin_key_here"}
 if API_SECRET_KEY in _PLACEHOLDERS or ADMIN_SECRET_KEY in _PLACEHOLDERS:
@@ -155,17 +158,31 @@ def save_playlist_order(folder, order):
 
 # --- 🛡️ MIDDLEWARE ---
 
+def country_allowed(request: Request):
+    """Empty ALLOWED_COUNTRIES = no filter. The local network is always allowed."""
+    if not ALLOWED_COUNTRIES: return True
+    if "cf-ray" in request.headers:
+        return request.headers.get("cf-ipcountry", "").upper() in ALLOWED_COUNTRIES
+    try:
+        return not ipaddress.ip_address(request.client.host).is_global
+    except (ValueError, AttributeError):
+        return False
+
 @app.middleware("http")
 async def verify_secret_key(request: Request, call_next):
+    if not country_allowed(request):
+        print(f"⛔ Country blocked: {request.headers.get('cf-ipcountry', 'unknown')}", flush=True)
+        return JSONResponse(status_code=403, content={"error": "country_not_allowed"})
+
     # Public routes
-    allowed_paths = ["/", "/update/check", "/cover", "/share/link", "/share/resolve", "/stream"]
+    allowed_paths = ["/", "/update/check", "/cover"]
     
     if request.url.path in allowed_paths:
         return await call_next(request)
     
     # Key verification
-    client_key = request.headers.get("x-secret-key")
-    if client_key != API_SECRET_KEY:
+    client_key = request.headers.get("x-secret-key", "")
+    if not hmac.compare_digest(client_key.encode("utf-8"), API_SECRET_KEY.encode("utf-8")):
         return JSONResponse(status_code=403, content={"error": "⛔ Acceso Denegado: Clave Incorrecta"})
     
     response = await call_next(request)
